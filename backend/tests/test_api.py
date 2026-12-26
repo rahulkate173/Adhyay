@@ -1,4 +1,4 @@
-"""Automated API verification tests for GranthVerse 3D backend."""
+"""Automated API verification tests for Adhyay backend."""
 
 import os
 import sys
@@ -7,7 +7,7 @@ from pathlib import Path
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND_DIR))
 
-TEST_DB_PATH = BACKEND_DIR / "test_granthverse.db"
+TEST_DB_PATH = BACKEND_DIR / "test_adhyay.db"
 if TEST_DB_PATH.exists():
     TEST_DB_PATH.unlink()
 
@@ -153,7 +153,7 @@ def run_tests() -> None:
                 print("LIVE PRISM COMBAT:", atk_data["verdict"], "conf:", atk_data["confidence"], "xp:", atk_data["xp_awarded"])
                 assert atk_data["verdict"] in ("Mastered", "Partial", "Needs Hint")
 
-            print("ALL GRANTHVERSE 3D BACKEND TESTS PASSED!")
+            print("ALL ADHYAY BACKEND TESTS PASSED!")
     finally:
         if TEST_DB_PATH.exists():
             try:

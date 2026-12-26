@@ -85,7 +85,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <Box className="h-5 w-5" />
             </div>
             <div>
-              <span className="text-lg font-black tracking-tight text-black">GranthVerse 3D</span>
+              <span className="text-lg font-black tracking-tight text-black">Adhyay</span>
               <p className="text-[11px] font-semibold text-zinc-500">Sarvam AI · Resolution 04</p>
             </div>
           </div>
@@ -159,7 +159,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </h1>
 
             <p className="text-base sm:text-lg text-zinc-600 leading-relaxed max-w-2xl">
-              Enter any book title or upload a PDF. <strong className="text-black">GranthVerse 3D</strong> builds
+              Enter any book title or upload a PDF. <strong className="text-black">Adhyay</strong> builds
               floating Three.js Chapter Islands where you collect SVG Knowledge Shards narrated in{' '}
               <strong className="text-black">11 Indian languages</strong>, solve Task Gates, and defeat 3D Bosses
               using your voice.

@@ -39,14 +39,14 @@ const FALLBACK_LANGUAGES: LanguageOption[] = [
 type ScreenMode = 'landing' | 'auth' | 'play';
 
 export function App() {
-  const savedAuthName = localStorage.getItem('granthverse_auth_user');
+  const savedAuthName = localStorage.getItem('adhyay_auth_user');
   const [screen, setScreen] = useState<ScreenMode>(savedAuthName ? 'play' : 'landing');
   const [authTab, setAuthTab] = useState<'login' | 'register'>('login');
 
   const [health, setHealth] = useState<HealthStatus | null>(null);
   const [languages, setLanguages] = useState<LanguageOption[]>(FALLBACK_LANGUAGES);
   const [selectedLanguage, setSelectedLanguage] = useState<string>(
-    localStorage.getItem('granthverse_lang') || 'en-IN',
+    localStorage.getItem('adhyay_lang') || 'en-IN',
   );
   const [user, setUser] = useState<UserProfile>({
     id: 0,
@@ -56,7 +56,7 @@ export function App() {
     best_streak: 0,
     chapters_conquered: 0,
     books_completed: 0,
-    preferred_language: localStorage.getItem('granthverse_lang') || 'en-IN',
+    preferred_language: localStorage.getItem('adhyay_lang') || 'en-IN',
   });
 
   const [worlds, setWorlds] = useState<WorldSummary[]>([]);
@@ -155,8 +155,8 @@ export function App() {
       setHealth(h);
       setLanguages(langs);
 
-      const authName = localStorage.getItem('granthverse_auth_user');
-      const lang = localStorage.getItem('granthverse_lang') || 'en-IN';
+      const authName = localStorage.getItem('adhyay_auth_user');
+      const lang = localStorage.getItem('adhyay_lang') || 'en-IN';
       const worldList = await refreshWorlds(authName || undefined);
       await refreshLeaderboard();
 
@@ -169,7 +169,7 @@ export function App() {
       }
     } catch (err: unknown) {
       setBootError(
-        err instanceof Error ? err.message : 'Unable to reach GranthVerse 3D backend on port 8000.',
+        err instanceof Error ? err.message : 'Unable to reach Adhyay backend on port 8000.',
       );
     } finally {
       setBooting(false);
@@ -181,7 +181,7 @@ export function App() {
   }, [boot]);
 
   const enterWorldAsUser = async (authedUser: UserProfile, targetWorldId?: number) => {
-    localStorage.setItem('granthverse_auth_user', authedUser.username);
+    localStorage.setItem('adhyay_auth_user', authedUser.username);
     setUser(authedUser);
     setSelectedLanguage(authedUser.preferred_language || selectedLanguage);
     setScreen('play');
@@ -198,7 +198,7 @@ export function App() {
     setBooting(true);
     setBootError(null);
     try {
-      const guestName = localStorage.getItem('granthverse_auth_user') || 'Judge_Guest';
+      const guestName = localStorage.getItem('adhyay_auth_user') || 'Judge_Guest';
       const guestUser = await api.upsertUserSession(guestName, selectedLanguage);
       await enterWorldAsUser(guestUser, targetWorldId);
     } catch (err: unknown) {
@@ -211,7 +211,7 @@ export function App() {
 
   const handleLogout = () => {
     stopCurrentAudio();
-    localStorage.removeItem('granthverse_auth_user');
+    localStorage.removeItem('adhyay_auth_user');
     setActiveWorld(null);
     setScreen('landing');
   };
@@ -290,9 +290,9 @@ export function App() {
   };
 
   const handleCreateWorld = async (params: { bookName: string; author: string; file: File | null }) => {
-    const activeName = localStorage.getItem('granthverse_auth_user') || 'Judge_Guest';
+    const activeName = localStorage.getItem('adhyay_auth_user') || 'Judge_Guest';
     const sessionUser = await api.upsertUserSession(activeName, selectedLanguage);
-    localStorage.setItem('granthverse_auth_user', sessionUser.username);
+    localStorage.setItem('adhyay_auth_user', sessionUser.username);
     setUser(sessionUser);
 
     const created = await api.createWorld({
@@ -309,9 +309,9 @@ export function App() {
   };
 
   const handleImportFromLibrary = async (book: LibraryBook) => {
-    const activeName = localStorage.getItem('granthverse_auth_user') || 'Judge_Guest';
+    const activeName = localStorage.getItem('adhyay_auth_user') || 'Judge_Guest';
     const sessionUser = await api.upsertUserSession(activeName, selectedLanguage);
-    localStorage.setItem('granthverse_auth_user', sessionUser.username);
+    localStorage.setItem('adhyay_auth_user', sessionUser.username);
     setUser(sessionUser);
 
     const created = await api.createWorldFromLibrary({
@@ -332,8 +332,8 @@ export function App() {
 
   const handleLanguageChange = async (newLang: string) => {
     setSelectedLanguage(newLang);
-    localStorage.setItem('granthverse_lang', newLang);
-    if (localStorage.getItem('granthverse_auth_user')) {
+    localStorage.setItem('adhyay_lang', newLang);
+    if (localStorage.getItem('adhyay_auth_user')) {
       try {
         const updated = await api.upsertUserSession(user.username, newLang);
         setUser(updated);
@@ -437,7 +437,7 @@ export function App() {
                 {booting ? (
                   <>
                     <Loader2 className="h-8 w-8 animate-spin text-orange-600 mx-auto" />
-                    <h2 className="text-lg font-black">Loading GranthVerse 3D World...</h2>
+                    <h2 className="text-lg font-black">Loading Adhyay 3D World...</h2>
                     <p className="text-xs text-zinc-600">Connecting to FastAPI &amp; building floating Chapter Islands.</p>
                   </>
                 ) : (

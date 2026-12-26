@@ -48,7 +48,7 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
             className="flex items-center gap-2 rounded-xl border-2 border-black bg-orange-600 px-3 py-1.5 text-white shadow-[2px_2px_0px_0px_#000000] hover:bg-orange-700 transition"
           >
             <Box className="h-4 w-4" />
-            <span className="text-xs font-black tracking-tight">GranthVerse 3D</span>
+            <span className="text-xs font-black tracking-tight">Adhyay</span>
           </button>
 
           {world && (

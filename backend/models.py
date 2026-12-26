@@ -1,4 +1,4 @@
-"""SQLAlchemy ORM models for GranthVerse 3D."""
+"""SQLAlchemy ORM models for Adhyay."""
 
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional

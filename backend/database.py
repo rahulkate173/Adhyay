@@ -35,7 +35,7 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
 
 
 async def init_db() -> None:
-    """Create GranthVerse 3D tables, auto-healing legacy SQLite schemas if present."""
+    """Create Adhyay tables, auto-healing legacy SQLite schemas if present."""
     import models  # noqa: F401 - register models on Base.metadata
 
     async with engine.begin() as conn:

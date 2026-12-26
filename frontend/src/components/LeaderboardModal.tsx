@@ -24,7 +24,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
           <div>
             <h2 className="text-2xl font-black text-black flex items-center gap-2">
               <Trophy className="h-6 w-6 text-orange-600" />
-              GranthVerse 3D Global Leaderboard
+              Adhyay Global Leaderboard
             </h2>
             <p className="text-xs text-zinc-600 mt-0.5">
               Ranked by Total XP, Chapters Conquered, Books Completed, and Best Streak

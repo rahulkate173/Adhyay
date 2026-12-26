@@ -1,4 +1,4 @@
-"""GranthVerse 3D — FastAPI Backend Application."""
+"""Adhyay — FastAPI Backend Application."""
 
 from __future__ import annotations
 
@@ -67,7 +67,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="GranthVerse 3D API",
+    title="Adhyay API",
     description="Turn any book or PDF into a playable 3D voice-first multi-island world powered by 7 Sarvam AI products.",
     version="3.0.0",
     lifespan=lifespan,

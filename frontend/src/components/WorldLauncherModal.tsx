@@ -65,7 +65,7 @@ export const WorldLauncherModal: React.FC<WorldLauncherModalProps> = ({
         <div className="flex items-start justify-between gap-4 mb-5">
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-orange-300 bg-orange-50 px-3 py-1 text-xs font-extrabold text-orange-800">
-              <Box className="h-3.5 w-3.5" /> GranthVerse 3D · Book Worlds
+              <Box className="h-3.5 w-3.5" /> Adhyay · Book Worlds
             </span>
             <h1 className="mt-2 text-2xl font-black text-black">Choose or Import a Book Into 3D</h1>
           </div>

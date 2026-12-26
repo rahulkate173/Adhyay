@@ -1,4 +1,4 @@
-"""Pydantic schemas for GranthVerse 3D REST API."""
+"""Pydantic schemas for Adhyay REST API."""
 
 from datetime import datetime
 from typing import Dict, List, Literal, Optional

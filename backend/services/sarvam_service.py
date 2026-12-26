@@ -1,4 +1,4 @@
-"""Unified Sarvam AI service integrating all 7 Sarvam products for GranthVerse 3D.
+"""Unified Sarvam AI service integrating all 7 Sarvam products for Adhyay.
 
 1. Document AI (sarvam-vision-v1 / doc_ai.parse) -> PDF chapter Markdown extraction
 2. Sarvam 105B (sarvam-105b, reasoning_effort=None) -> Procedural 3D Book World Blueprint JSON
@@ -302,7 +302,7 @@ async def generate_world_blueprint(
         source_context += f"Extracted Book Text:\n{extracted_text[:16000]}\n"
 
     system_prompt = (
-        "You are a 3D educational game architect for GranthVerse 3D. "
+        "You are a 3D educational game architect for Adhyay. "
         "Convert the given book title or PDF text into a 4-island playable 3D adventure (Chapter 1 to Final Boss Chapter 4). "
         "For EACH chapter:\n"
         "- `world_theme`: light atmospheric `sky_hex` (e.g. #EEF2FF), clean `ground_hex` (e.g. #F8FAFC), bold `accent_hex` (#EA580C/#2563EB/#16A34A/#7C3AED), "
@@ -326,7 +326,7 @@ async def generate_world_blueprint(
                 response_format={
                     "type": "json_schema",
                     "json_schema": {
-                        "name": "granthverse_3d_blueprint",
+                        "name": "adhyay_3d_blueprint",
                         "strict": True,
                         "schema": WORLD_BLUEPRINT_SCHEMA,
                     },
@@ -431,7 +431,7 @@ async def generate_world_blueprint(
         return {
             "book_title": str(payload.get("book_title") or book_name or "Untitled 3D Book World").strip(),
             "author": str(payload.get("author") or "Unknown Author").strip(),
-            "description": str(payload.get("description") or "A procedurally generated 3D GranthVerse world.").strip(),
+            "description": str(payload.get("description") or "A procedurally generated 3D Adhyay book world.").strip(),
             "chapters": chapters,
         }
     except Exception as exc:
@@ -459,7 +459,7 @@ async def generate_boss_hint(
     shard_titles = ", ".join(str(s.get("title", "")) for s in knowledge_shards if s.get("title"))
 
     system_prompt = (
-        f"You are {boss_name} ({boss_title}), a dramatic yet fair 3D Island Boss in GranthVerse 3D. "
+        f"You are {boss_name} ({boss_title}), a dramatic yet fair 3D Island Boss in Adhyay. "
         f"Speak in natural {lang_name} ({language_code}) suitable for TTS (2 short sentences, no markdown). "
         "Acknowledge the player's attempt, reference one of the Knowledge Shards on the island, and give a helpful hint without revealing the complete answer."
     )

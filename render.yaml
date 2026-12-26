@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: granthverse-3d-backend
+    name: adhyay-backend
     runtime: python
     rootDir: backend
     buildCommand: pip install -r requirements.txt
@@ -12,6 +12,6 @@ services:
       - key: SARVAM_API_KEY
         sync: false
       - key: CORS_ORIGINS
-        value: https://granthverse-3d.vercel.app,http://localhost:5173
+        value: https://adhyay.vercel.app,http://localhost:5173
       - key: DATABASE_URL
-        value: sqlite+aiosqlite:///./granthverse3d.db
+        value: sqlite+aiosqlite:///./adhyay.db

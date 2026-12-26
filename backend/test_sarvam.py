@@ -1,4 +1,4 @@
-"""Phase 0 Smoke Test for GranthVerse 3D Sarvam AI SDK (`sarvam-105b-conversations`)."""
+"""Phase 0 Smoke Test for Adhyay Sarvam AI SDK (`sarvam-105b-conversations`)."""
 
 import os
 import sys
@@ -23,7 +23,7 @@ def main() -> int:
         )
         return 1
 
-    print("Initializing SarvamAI client for GranthVerse 3D...")
+    print("Initializing SarvamAI client for Adhyay...")
     client = SarvamAI(api_subscription_key=api_key)
 
     response = client.chat.completions(
@@ -31,7 +31,7 @@ def main() -> int:
         messages=[
             {
                 "role": "system",
-                "content": "You are the Sky Guardian of GranthVerse 3D, a voice-first 3D book learning world.",
+                "content": "You are the Sky Guardian of Adhyay, a voice-first 3D book learning world.",
             },
             {
                 "role": "user",
@@ -42,7 +42,7 @@ def main() -> int:
         max_tokens=100,
     )
 
-    print("\n--- GranthVerse 3D Smoke Test Response ---")
+    print("\n--- Adhyay Smoke Test Response ---")
     print(response.choices[0].message.content)
     print("------------------------------------------")
     print("SUCCESS: Sarvam AI connection verified!")

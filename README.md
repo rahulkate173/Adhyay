@@ -1,8 +1,8 @@
-# GranthVerse 3D
+# Adhyay
 
 **Sarvam AI Year-End Hackathon — Track: Resolution 04 (Learn a New Skill)**
 
-**GranthVerse 3D** turns any book title or uploaded PDF into a **playable 3D multi-island voice-first adventure** built with **Three.js**, **FastAPI**, and **7 Sarvam AI products** across **11 Indian languages**.
+**Adhyay** turns any book title or uploaded PDF into a **playable 3D multi-island voice-first adventure** built with **Three.js**, **FastAPI**, and **7 Sarvam AI products** across **11 Indian languages**.
 
 ---
 

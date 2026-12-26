@@ -1,4 +1,4 @@
-"""Pre-seeded 3D Book Worlds and Leaderboard players for GranthVerse 3D."""
+"""Pre-seeded 3D Book Worlds and Leaderboard players for Adhyay."""
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession

@@ -49,7 +49,7 @@ def is_sarvam_configured() -> bool:
     return bool(key and key != "your_sarvam_api_key_here")
 
 
-DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite+aiosqlite:///{(BASE_DIR / 'granthverse3d.db').as_posix()}")
+DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite+aiosqlite:///{(BASE_DIR / 'adhyay.db').as_posix()}")
 UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", str(BASE_DIR / "uploads")))
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 

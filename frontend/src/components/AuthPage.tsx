@@ -86,7 +86,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               <Box className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="text-xl font-black text-black">GranthVerse 3D</h1>
+              <h1 className="text-xl font-black text-black">Adhyay</h1>
               <p className="text-xs font-medium text-zinc-500">Save your XP, streaks &amp; 3D book worlds</p>
             </div>
           </div>
