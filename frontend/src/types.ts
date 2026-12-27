@@ -24,11 +24,16 @@ export interface UserProfile {
   preferred_language: string;
 }
 
+export type DomainMode = 'python_coding' | 'machine_learning' | 'ai_systems' | 'general_adventure';
+export type LayoutVariant = 'arena_ring' | 'zigzag_path' | 'twin_platforms' | 'citadel_steps';
+
 export interface WorldTheme {
   sky_hex: string;
   ground_hex: string;
   accent_hex: string;
   prop_style: 'zen_pillars' | 'cyber_nodes' | 'ancient_ruins' | 'crystal_spires';
+  domain_mode?: DomainMode;
+  layout_variant?: LayoutVariant;
 }
 
 export interface KnowledgeShard {
@@ -40,9 +45,16 @@ export interface KnowledgeShard {
 
 export interface TaskGate {
   scenario: string;
+  code_snippet?: string;
   options: string[];
   correct_index: number;
   explanation: string;
+}
+
+export interface ChapterOutlineItem {
+  chapter_number: number;
+  title: string;
+  focus_summary: string;
 }
 
 export interface BossSpec {
@@ -85,6 +97,7 @@ export interface WorldSummary {
 }
 
 export interface WorldDetail extends WorldSummary {
+  chapter_outline?: ChapterOutlineItem[];
   chapters: ChapterIsland[];
 }
 

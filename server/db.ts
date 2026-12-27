@@ -46,6 +46,17 @@ async function initSchemaAndSeed(): Promise<void> {
     }
   }
 
+  const existingWorlds = await db.execute(
+    "SELECT name FROM sqlite_master WHERE type='table' AND name='book_worlds'",
+  );
+  if (existingWorlds.rows.length > 0) {
+    const wCols = await db.execute('PRAGMA table_info(book_worlds)');
+    const wNames = new Set(wCols.rows.map((r) => String(r.name)));
+    if (!wNames.has('chapter_outline_json')) {
+      await db.execute("ALTER TABLE book_worlds ADD COLUMN chapter_outline_json TEXT NOT NULL DEFAULT '[]'");
+    }
+  }
+
   await db.executeMultiple(`
     CREATE TABLE IF NOT EXISTS users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -71,6 +82,7 @@ async function initSchemaAndSeed(): Promise<void> {
       extracted_text TEXT NOT NULL DEFAULT '',
       accent_hex TEXT NOT NULL DEFAULT '#EA580C',
       total_chapters INTEGER NOT NULL DEFAULT 4,
+      chapter_outline_json TEXT NOT NULL DEFAULT '[]',
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
@@ -141,9 +153,14 @@ async function initSchemaAndSeed(): Promise<void> {
   const worldCheck = await db.execute('SELECT id FROM book_worlds LIMIT 1');
   if (worldCheck.rows.length === 0) {
     for (const spec of SEED_WORLDS) {
+      const outline = spec.chapters.map((c) => ({
+        chapter_number: c.chapter_number,
+        title: c.title,
+        focus_summary: c.knowledge_shards.map((s) => s.title).join(', '),
+      }));
       const res = await db.execute({
-        sql: `INSERT INTO book_worlds (title, author, description, source_type, extracted_text, accent_hex, total_chapters)
-              VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        sql: `INSERT INTO book_worlds (title, author, description, source_type, extracted_text, accent_hex, total_chapters, chapter_outline_json)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
         args: [
           spec.title,
           spec.author,
@@ -152,6 +169,7 @@ async function initSchemaAndSeed(): Promise<void> {
           spec.extracted_text,
           spec.accent_hex,
           spec.chapters.length,
+          JSON.stringify(outline),
         ],
       });
       const worldId = Number(res.lastInsertRowid);

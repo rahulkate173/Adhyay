@@ -198,4 +198,17 @@ export const api = {
       body: JSON.stringify(payload),
     });
   },
+
+  generateNextChapter(
+    worldId: number,
+    chapterNumber: number,
+    username: string,
+    languageCode: string,
+  ): Promise<WorldDetail> {
+    return requestJson<WorldDetail>(`/api/worlds/${worldId}/chapters/${chapterNumber}/generate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, language_code: languageCode }),
+    });
+  },
 };

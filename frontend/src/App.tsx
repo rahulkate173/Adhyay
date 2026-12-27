@@ -75,6 +75,7 @@ export function App() {
   const [bossExplosionNonce, setBossExplosionNonce] = useState<number>(0);
 
   const [narratingShard, setNarratingShard] = useState(false);
+  const [generatingNext, setGeneratingNext] = useState(false);
   const [shardAudioPlaying, setShardAudioPlaying] = useState(false);
   const [shardSubtitle, setShardSubtitle] = useState<string | null>(null);
   const [shardCacheHit, setShardCacheHit] = useState(false);
@@ -472,6 +473,7 @@ export function App() {
           {activeChapter && (
             <IslandGuideHud
               chapter={activeChapter}
+              totalChapters={activeWorld?.total_chapters}
               translations={translations}
               onOpenLauncher={() => {
                 setLauncherTab('free-library');
@@ -485,7 +487,13 @@ export function App() {
           {activeChapter && (
             <CombatHud
               chapter={activeChapter}
-              hasNextChapter={Boolean(activeWorld && activeChapterIdx + 1 < activeWorld.chapters.length)}
+              hasNextChapter={Boolean(
+                activeWorld &&
+                  (activeChapterIdx + 1 < activeWorld.chapters.length ||
+                    activeChapter.chapter_number < activeWorld.total_chapters),
+              )}
+              nextChapterGenerated={Boolean(activeWorld && activeChapterIdx + 1 < activeWorld.chapters.length)}
+              generatingNext={generatingNext}
               nearBoss={nearBoss}
               username={user.username}
               selectedLanguage={selectedLanguage}
@@ -494,8 +502,28 @@ export function App() {
               onOpenTaskGate={() => setOpenTaskGateChapterId(activeChapter.id)}
               onBossUpdated={handleBossUpdated}
               onGoNextIsland={() => {
-                if (activeWorld && activeChapterIdx + 1 < activeWorld.chapters.length) {
+                if (!activeWorld) return;
+                if (activeChapterIdx + 1 < activeWorld.chapters.length) {
                   setActiveChapterIdx(activeChapterIdx + 1);
+                  return;
+                }
+                const targetChap = activeChapter.chapter_number + 1;
+                if (targetChap <= activeWorld.total_chapters && !generatingNext) {
+                  setGeneratingNext(true);
+                  void api
+                    .generateNextChapter(activeWorld.id, targetChap, user.username, selectedLanguage)
+                    .then((updatedWorld) => {
+                      setActiveWorld(updatedWorld);
+                      const newIdx = updatedWorld.chapters.findIndex((c) => c.chapter_number === targetChap);
+                      if (newIdx >= 0) setActiveChapterIdx(newIdx);
+                      if (selectedLanguage !== 'en-IN') {
+                        void translateWorld(updatedWorld, selectedLanguage);
+                      }
+                    })
+                    .catch((err) => {
+                      setBootError(err instanceof Error ? err.message : 'Failed to build next chapter');
+                    })
+                    .finally(() => setGeneratingNext(false));
                 }
               }}
             />
@@ -530,6 +558,7 @@ export function App() {
           {modalTaskChapter && (
             <TaskGateModal
               chapterTitle={modalTaskChapter.title}
+              domainMode={modalTaskChapter.world_theme.domain_mode}
               taskGate={modalTaskChapter.task_gate}
               translations={translations}
               onSolved={handleTaskGateSolved}

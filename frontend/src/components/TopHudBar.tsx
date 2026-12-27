@@ -66,20 +66,33 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
           )}
         </div>
 
-        {/* Chapter Island Pills */}
+        {/* Chapter Island Pills (shows generated + upcoming Index outline chapters) */}
         {world && (
           <div className="flex items-center gap-1 rounded-xl border border-zinc-300 bg-zinc-50 p-1">
-            {world.chapters.map((ch, idx: number) => {
-              const locked = ch.status === 'locked';
-              const active = idx === activeChapterIndex;
-              const done = ch.status === 'completed';
+            {(world.chapter_outline && world.chapter_outline.length > 0
+              ? world.chapter_outline
+              : world.chapters.map((c) => ({ chapter_number: c.chapter_number, title: c.title, focus_summary: '' }))
+            ).map((outlineItem) => {
+              const generatedIdx = world.chapters.findIndex(
+                (c) => c.chapter_number === outlineItem.chapter_number,
+              );
+              const ch = generatedIdx >= 0 ? world.chapters[generatedIdx] : null;
+              const locked = !ch || ch.status === 'locked';
+              const active = generatedIdx >= 0 && generatedIdx === activeChapterIndex;
+              const done = Boolean(ch && ch.status === 'completed');
               return (
                 <button
-                  key={ch.id}
+                  key={outlineItem.chapter_number}
                   type="button"
                   disabled={locked}
-                  onClick={() => onSelectChapterIndex(idx)}
-                  title={locked ? 'Defeat previous Boss to unlock bridge' : t(ch.title)}
+                  onClick={() => {
+                    if (generatedIdx >= 0) onSelectChapterIndex(generatedIdx);
+                  }}
+                  title={
+                    locked
+                      ? `Ch ${outlineItem.chapter_number}: ${outlineItem.title} (Defeat previous Boss to generate)`
+                      : t(ch!.title)
+                  }
                   className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-extrabold transition ${
                     active
                       ? 'bg-black text-white'
@@ -91,7 +104,7 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
                   }`}
                 >
                   {locked ? <Lock className="h-3 w-3" /> : null}
-                  Ch {ch.chapter_number}
+                  Ch {outlineItem.chapter_number}
                 </button>
               );
             })}

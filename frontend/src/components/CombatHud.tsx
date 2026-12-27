@@ -21,6 +21,8 @@ import { getBestRecorderMimeType, playBase64Audio, stopCurrentAudio } from '../u
 interface CombatHudProps {
   chapter: ChapterIsland;
   hasNextChapter: boolean;
+  nextChapterGenerated?: boolean;
+  generatingNext?: boolean;
   nearBoss: boolean;
   username: string;
   selectedLanguage: string;
@@ -34,6 +36,8 @@ interface CombatHudProps {
 export const CombatHud: React.FC<CombatHudProps> = ({
   chapter,
   hasNextChapter,
+  nextChapterGenerated = true,
+  generatingNext = false,
   nearBoss,
   username,
   selectedLanguage,
@@ -374,10 +378,24 @@ export const CombatHud: React.FC<CombatHudProps> = ({
                   {result.boss_defeated && hasNextChapter && (
                     <button
                       type="button"
+                      disabled={generatingNext}
                       onClick={onGoNextIsland}
-                      className="inline-flex items-center gap-1 rounded-xl border-2 border-black bg-green-600 px-3 py-1 text-xs font-extrabold text-white hover:bg-green-700"
+                      className="inline-flex items-center gap-1.5 rounded-xl border-2 border-black bg-green-600 px-3 py-1 text-xs font-extrabold text-white hover:bg-green-700 disabled:opacity-60"
                     >
-                      Cross Bridge to Next Island <ArrowRight className="h-3.5 w-3.5" />
+                      {generatingNext ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          Generating Ch {chapter.chapter_number + 1} Island...
+                        </>
+                      ) : nextChapterGenerated ? (
+                        <>
+                          Cross Bridge to Next Island <ArrowRight className="h-3.5 w-3.5" />
+                        </>
+                      ) : (
+                        <>
+                          Build &amp; Cross to Chapter {chapter.chapter_number + 1} <Sparkles className="h-3.5 w-3.5" />
+                        </>
+                      )}
                     </button>
                   )}
                 </div>

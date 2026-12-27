@@ -1,9 +1,17 @@
 import React from 'react';
 import { BookOpen, CheckCircle2, Circle, Compass, PlusCircle, Swords } from 'lucide-react';
-import type { ChapterIsland } from '../types';
+import type { ChapterIsland, DomainMode } from '../types';
+
+const DOMAIN_BADGE: Record<DomainMode, { label: string; cls: string }> = {
+  python_coding: { label: 'Python Lab', cls: 'bg-emerald-600 text-white' },
+  machine_learning: { label: 'ML Tensor Lab', cls: 'bg-indigo-600 text-white' },
+  ai_systems: { label: 'AI Architecture', cls: 'bg-cyan-700 text-white' },
+  general_adventure: { label: 'Quest Realm', cls: 'bg-zinc-900 text-white' },
+};
 
 interface IslandGuideHudProps {
   chapter: ChapterIsland;
+  totalChapters?: number;
   translations: Record<string, string>;
   onOpenLauncher: () => void;
   onOpenShard: (idx: number) => void;
@@ -12,12 +20,14 @@ interface IslandGuideHudProps {
 
 export const IslandGuideHud: React.FC<IslandGuideHudProps> = ({
   chapter,
+  totalChapters,
   translations,
   onOpenLauncher,
   onOpenShard,
   onOpenTaskGate,
 }) => {
   const t = (text: string) => translations[text] || text;
+  const domainMeta = DOMAIN_BADGE[chapter.world_theme.domain_mode || 'general_adventure'];
   const shardsGot = chapter.shards_collected.length;
   const allShards = shardsGot >= chapter.knowledge_shards.length;
   const bossDone = chapter.boss_hp <= 0 || chapter.status === 'completed';
@@ -27,14 +37,26 @@ export const IslandGuideHud: React.FC<IslandGuideHudProps> = ({
       <div className="pointer-events-auto rounded-2xl border-2 border-black bg-white/90 p-3.5 shadow-[4px_4px_0px_0px_#000000] backdrop-blur-md space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-zinc-500">
-            <Compass className="h-3 w-3 text-orange-600" /> Chapter {chapter.chapter_number} Island
+            <Compass className="h-3 w-3 text-orange-600" /> Ch {chapter.chapter_number}
+            {totalChapters ? ` / ${totalChapters}` : ''} Island
           </span>
+          <span className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${domainMeta.cls}`}>
+            {domainMeta.label}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
           <span
-            className="rounded-full px-2 py-0.5 text-[10px] font-extrabold text-white"
+            className="rounded-full px-2 py-0.5 text-[9px] font-extrabold text-white"
             style={{ backgroundColor: chapter.world_theme.accent_hex }}
           >
             {chapter.world_theme.prop_style.replace('_', ' ')}
           </span>
+          {chapter.world_theme.layout_variant && (
+            <span className="rounded-full border border-zinc-300 bg-zinc-50 px-2 py-0.5 text-[9px] font-bold text-zinc-700">
+              {chapter.world_theme.layout_variant.replace('_', ' ')}
+            </span>
+          )}
         </div>
 
         <h2 className="text-sm font-black text-black leading-snug">{t(chapter.title)}</h2>

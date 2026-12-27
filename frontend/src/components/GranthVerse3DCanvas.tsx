@@ -13,17 +13,42 @@ interface GranthVerse3DCanvasProps {
   translations: Record<string, string>;
 }
 
-const ISLAND_SPACING = 46;
-const ISLAND_HALF_W = 13.5;
-const ISLAND_HALF_D = 12.5;
+const ISLAND_SPACING = 56;
+const ISLAND_HALF_W = 19.5;
+const ISLAND_HALF_D = 18.0;
 
-const SHARD_OFFSETS: Array<[number, number]> = [
-  [-7.8, -1.5],
-  [7.8, -1.5],
-  [0, 5.5],
-];
-const GATE_OFFSET_Z = -6.2;
-const BOSS_OFFSET_Z = -10.2;
+function getShardOffsets(layoutVariant?: string, idx = 0): Array<[number, number]> {
+  const variant =
+    layoutVariant || (['arena_ring', 'zigzag_path', 'twin_platforms', 'citadel_steps'][idx % 4] as string);
+  if (variant === 'zigzag_path') {
+    return [
+      [-12.5, 9.0],
+      [12.0, 2.0],
+      [-10.5, -5.0],
+    ];
+  }
+  if (variant === 'twin_platforms') {
+    return [
+      [-14.0, 1.0],
+      [14.0, 1.0],
+      [0, 10.5],
+    ];
+  }
+  if (variant === 'citadel_steps') {
+    return [
+      [-9.5, 10.0],
+      [10.5, 3.5],
+      [-5.5, -4.0],
+    ];
+  }
+  return [
+    [-12.0, -2.5],
+    [12.0, -2.5],
+    [0, 9.5],
+  ];
+}
+const GATE_OFFSET_Z = -8.8;
+const BOSS_OFFSET_Z = -14.0;
 
 export const GranthVerse3DCanvas: React.FC<GranthVerse3DCanvasProps> = ({
   chapters,
@@ -94,7 +119,9 @@ export const GranthVerse3DCanvas: React.FC<GranthVerse3DCanvasProps> = ({
   }, []);
 
   // Build and run Three.js scene per world / chapter topology
-  const worldSignature = chapters.map((c) => `${c.id}:${c.world_theme.prop_style}`).join('|');
+  const worldSignature = chapters
+    .map((c) => `${c.id}:${c.world_theme.prop_style}:${c.world_theme.layout_variant || ''}:${c.world_theme.domain_mode || ''}`)
+    .join('|');
 
   useEffect(() => {
     const container = containerRef.current;
@@ -157,9 +184,10 @@ export const GranthVerse3DCanvas: React.FC<GranthVerse3DCanvasProps> = ({
 
     const islandHandles: IslandHandles[] = [];
 
-    const buildProp = (style: string, accent: THREE.Color, x: number, z: number) => {
+    const buildProp = (style: string, domainMode: string | undefined, accent: THREE.Color, x: number, z: number) => {
       const grp = new THREE.Group();
       grp.position.set(x, 0, z);
+      const slateMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.45 });
       const darkMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.65 });
       const accMat = new THREE.MeshStandardMaterial({
         color: accent,
@@ -168,7 +196,34 @@ export const GranthVerse3DCanvas: React.FC<GranthVerse3DCanvasProps> = ({
         roughness: 0.35,
       });
 
-      if (style === 'zen_pillars') {
+      if (domainMode === 'python_coding') {
+        const rack = new THREE.Mesh(new THREE.BoxGeometry(1.1, 3.6, 0.9), slateMat);
+        rack.position.y = 1.8;
+        rack.castShadow = true;
+        const screen = new THREE.Mesh(new THREE.BoxGeometry(0.86, 1.3, 0.12), accMat);
+        screen.position.set(0, 2.35, 0.46);
+        const topRing = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.08, 8, 20), accMat);
+        topRing.rotation.x = Math.PI / 2;
+        topRing.position.y = 3.85;
+        grp.add(rack, screen, topRing);
+      } else if (domainMode === 'machine_learning') {
+        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 3.8, 8), darkMat);
+        rod.position.y = 1.9;
+        const n1 = new THREE.Mesh(new THREE.SphereGeometry(0.52, 12, 12), accMat);
+        n1.position.y = 0.9;
+        const n2 = new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 12), slateMat);
+        n2.position.y = 2.1;
+        const n3 = new THREE.Mesh(new THREE.SphereGeometry(0.56, 12, 12), accMat);
+        n3.position.y = 3.35;
+        grp.add(rod, n1, n2, n3);
+      } else if (domainMode === 'ai_systems') {
+        const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.65, 3.5, 6), slateMat);
+        spire.position.y = 1.75;
+        spire.castShadow = true;
+        const crown = new THREE.Mesh(new THREE.OctahedronGeometry(0.65, 0), accMat);
+        crown.position.y = 4.05;
+        grp.add(spire, crown);
+      } else if (style === 'zen_pillars') {
         const col = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.52, 3.6, 8), darkMat);
         col.position.y = 1.8;
         col.castShadow = true;
@@ -225,29 +280,46 @@ export const GranthVerse3DCanvas: React.FC<GranthVerse3DCanvasProps> = ({
 
       // Floating island inverted underside rock cone
       const underCone = new THREE.Mesh(
-        new THREE.ConeGeometry(14, 11, 7),
+        new THREE.ConeGeometry(21, 13.5, 7),
         new THREE.MeshStandardMaterial({ color: 0x27272a, flatShading: true, roughness: 0.9 }),
       );
       underCone.rotation.x = Math.PI;
-      underCone.position.set(0, -7.1, zCenter);
+      underCone.position.set(0, -8.3, zCenter);
       scene.add(underCone);
 
       // Subtle floor grid helper on island
-      const grid = new THREE.GridHelper(24, 12, 0xd4d4d8, 0xe4e4e7);
+      const grid = new THREE.GridHelper(36, 18, 0xd4d4d8, 0xe4e4e7);
       grid.position.set(0, 0.02, zCenter);
       scene.add(grid);
 
-      // Architectural Props along sides
+      // Architectural Props along spacious island perimeter
       const propCoords: Array<[number, number]> = [
-        [-11.2, -9],
-        [11.2, -9],
-        [-11.2, 6],
-        [11.2, 6],
+        [-16.2, -13.5],
+        [16.2, -13.5],
+        [-16.2, 12.0],
+        [16.2, 12.0],
+        [-16.6, -1.0],
+        [16.6, -1.0],
       ];
-      propCoords.forEach(([px, pz]) => buildProp(ch.world_theme.prop_style, accent, px, zCenter + pz));
+      propCoords.forEach(([px, pz]) =>
+        buildProp(ch.world_theme.prop_style, ch.world_theme.domain_mode, accent, px, zCenter + pz),
+      );
 
-      // 3 Rotating Knowledge Shards
-      const shardMeshes: THREE.Group[] = SHARD_OFFSETS.map(([ox, oz]) => {
+      // 3 Rotating Knowledge Shards positioned by unique layout_variant
+      const shardOffsets = getShardOffsets(ch.world_theme.layout_variant, idx);
+      const shardMeshes: THREE.Group[] = shardOffsets.map(([ox, oz]) => {
+        const pad = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.7, 1.9, 0.16, 16),
+          new THREE.MeshStandardMaterial({
+            color: accent,
+            emissive: accent,
+            emissiveIntensity: 0.15,
+            roughness: 0.4,
+          }),
+        );
+        pad.position.set(ox, 0.08, zCenter + oz);
+        scene.add(pad);
+
         const sg = new THREE.Group();
         sg.position.set(ox, 1.5, zCenter + oz);
 
@@ -368,7 +440,7 @@ export const GranthVerse3DCanvas: React.FC<GranthVerse3DCanvasProps> = ({
 
     // Stylized 3D Player Avatar
     const playerGroup = new THREE.Group();
-    playerGroup.position.set(0, 0, 6);
+    playerGroup.position.set(0, 0, 12.0);
     const body = new THREE.Mesh(
       new THREE.CylinderGeometry(0.55, 0.72, 1.35, 10),
       new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.5 }),
@@ -447,7 +519,7 @@ export const GranthVerse3DCanvas: React.FC<GranthVerse3DCanvasProps> = ({
         const idx = teleportTargetRef.current;
         teleportTargetRef.current = null;
         if (idx >= 0 && idx < liveChapters.length) {
-          playerGroup.position.set(0, 0, -idx * ISLAND_SPACING + 8.5);
+          playerGroup.position.set(0, 0, -idx * ISLAND_SPACING + 12.0);
           lastZoneTriggered = '';
         }
       }

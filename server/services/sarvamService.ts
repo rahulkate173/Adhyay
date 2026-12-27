@@ -149,118 +149,304 @@ export async function extractPdfText(
 }
 
 // ---------------------------------------------------------------------------
-// 2. Sarvam 105B (sarvam-105b, reasoning_effort: null) -> 3D World Blueprint
+// Index + Chapter-by-Chapter Splitter & Domain-Aware Blueprint Generator
 // ---------------------------------------------------------------------------
-const WORLD_BLUEPRINT_SCHEMA: Record<string, unknown> = {
+export type DomainMode = 'python_coding' | 'machine_learning' | 'ai_systems' | 'general_adventure';
+export type LayoutVariant = 'arena_ring' | 'zigzag_path' | 'twin_platforms' | 'citadel_steps';
+
+export interface ChapterOutlineItem {
+  chapter_number: number;
+  title: string;
+  focus_summary: string;
+}
+
+export interface BookTextSlices {
+  index_text: string;
+  chapters_map: Record<string, string>;
+}
+
+export function splitBookIntoIndexAndChapters(fullText: string): BookTextSlices {
+  const clean = (fullText || '').replace(/\r\n/g, '\n').trim();
+  if (!clean) return { index_text: '', chapters_map: {} };
+
+  // Look for Table of Contents / Index section near the front of the book
+  const frontChunk = clean.slice(0, 12000);
+  const tocMatch = frontChunk.match(/(?:table of contents|contents|index)\b[\s\S]{0,4500}/i);
+  const indexText = tocMatch ? tocMatch[0].slice(0, 4500) : frontChunk.slice(0, 3500);
+
+  // Split remaining text by chapter boundaries
+  const splits = clean.split(/^(?=(?:chapter|unit|lesson|module|part)\s+(?:[ivxlcdm]+|\d+)\b)/gim);
+  const meaningful = splits.map((s) => s.trim()).filter((s) => s.length > 350);
+
+  const chaptersMap: Record<string, string> = {};
+  if (meaningful.length >= 2) {
+    meaningful.slice(0, 6).forEach((chunk, idx) => {
+      chaptersMap[String(idx + 1)] = chunk.slice(0, 9000);
+    });
+  } else {
+    // Fallback: slice sequentially into up to 4 chapter-sized segments
+    const body = clean.slice(0, 32000);
+    const step = Math.max(2500, Math.ceil(body.length / 4));
+    for (let i = 0; i < 4; i++) {
+      const slice = body.slice(i * step, (i + 1) * step).trim();
+      if (slice) chaptersMap[String(i + 1)] = slice.slice(0, 8000);
+    }
+  }
+
+  return { index_text: indexText, chapters_map: chaptersMap };
+}
+
+const SINGLE_CHAPTER_PROPERTIES: Record<string, unknown> = {
+  chapter_number: { type: 'integer' },
+  title: { type: 'string' },
+  world_theme: {
+    type: 'object',
+    properties: {
+      sky_hex: { type: 'string' },
+      ground_hex: { type: 'string' },
+      accent_hex: { type: 'string' },
+      prop_style: {
+        type: 'string',
+        enum: ['zen_pillars', 'cyber_nodes', 'ancient_ruins', 'crystal_spires'],
+      },
+      domain_mode: {
+        type: 'string',
+        enum: ['python_coding', 'machine_learning', 'ai_systems', 'general_adventure'],
+      },
+      layout_variant: {
+        type: 'string',
+        enum: ['arena_ring', 'zigzag_path', 'twin_platforms', 'citadel_steps'],
+      },
+    },
+    required: ['sky_hex', 'ground_hex', 'accent_hex', 'prop_style', 'domain_mode', 'layout_variant'],
+    additionalProperties: false,
+  },
+  knowledge_shards: {
+    type: 'array',
+    minItems: 3,
+    maxItems: 3,
+    items: {
+      type: 'object',
+      properties: {
+        title: { type: 'string' },
+        summary: { type: 'string' },
+        narration_script: { type: 'string' },
+        diagram_badge: { type: 'string' },
+        diagram_from: { type: 'string' },
+        diagram_to: { type: 'string' },
+      },
+      required: ['title', 'summary', 'narration_script', 'diagram_badge', 'diagram_from', 'diagram_to'],
+      additionalProperties: false,
+    },
+  },
+  task_gate: {
+    type: 'object',
+    properties: {
+      scenario: { type: 'string' },
+      code_snippet: { type: 'string' },
+      options: { type: 'array', minItems: 3, maxItems: 4, items: { type: 'string' } },
+      correct_index: { type: 'integer' },
+      explanation: { type: 'string' },
+    },
+    required: ['scenario', 'code_snippet', 'options', 'correct_index', 'explanation'],
+    additionalProperties: false,
+  },
+  boss: {
+    type: 'object',
+    properties: {
+      name: { type: 'string' },
+      title: { type: 'string' },
+      intro_speech: { type: 'string' },
+      challenge_question: { type: 'string' },
+      grading_rubric: { type: 'array', minItems: 3, maxItems: 4, items: { type: 'string' } },
+    },
+    required: ['name', 'title', 'intro_speech', 'challenge_question', 'grading_rubric'],
+    additionalProperties: false,
+  },
+};
+
+const INDEX_AND_CHAPTER1_SCHEMA: Record<string, unknown> = {
   type: 'object',
   properties: {
     book_title: { type: 'string' },
     author: { type: 'string' },
     description: { type: 'string' },
-    chapters: {
+    domain_mode: {
+      type: 'string',
+      enum: ['python_coding', 'machine_learning', 'ai_systems', 'general_adventure'],
+    },
+    chapter_outline: {
       type: 'array',
       minItems: 4,
-      maxItems: 4,
+      maxItems: 5,
       items: {
         type: 'object',
         properties: {
           chapter_number: { type: 'integer' },
           title: { type: 'string' },
-          world_theme: {
-            type: 'object',
-            properties: {
-              sky_hex: { type: 'string' },
-              ground_hex: { type: 'string' },
-              accent_hex: { type: 'string' },
-              prop_style: {
-                type: 'string',
-                enum: ['zen_pillars', 'cyber_nodes', 'ancient_ruins', 'crystal_spires'],
-              },
-            },
-            required: ['sky_hex', 'ground_hex', 'accent_hex', 'prop_style'],
-            additionalProperties: false,
-          },
-          knowledge_shards: {
-            type: 'array',
-            minItems: 3,
-            maxItems: 3,
-            items: {
-              type: 'object',
-              properties: {
-                title: { type: 'string' },
-                summary: { type: 'string' },
-                narration_script: { type: 'string' },
-                diagram_badge: { type: 'string' },
-                diagram_from: { type: 'string' },
-                diagram_to: { type: 'string' },
-              },
-              required: ['title', 'summary', 'narration_script', 'diagram_badge', 'diagram_from', 'diagram_to'],
-              additionalProperties: false,
-            },
-          },
-          task_gate: {
-            type: 'object',
-            properties: {
-              scenario: { type: 'string' },
-              options: { type: 'array', minItems: 3, maxItems: 4, items: { type: 'string' } },
-              correct_index: { type: 'integer' },
-              explanation: { type: 'string' },
-            },
-            required: ['scenario', 'options', 'correct_index', 'explanation'],
-            additionalProperties: false,
-          },
-          boss: {
-            type: 'object',
-            properties: {
-              name: { type: 'string' },
-              title: { type: 'string' },
-              intro_speech: { type: 'string' },
-              challenge_question: { type: 'string' },
-              grading_rubric: { type: 'array', minItems: 3, maxItems: 4, items: { type: 'string' } },
-            },
-            required: ['name', 'title', 'intro_speech', 'challenge_question', 'grading_rubric'],
-            additionalProperties: false,
-          },
+          focus_summary: { type: 'string' },
         },
-        required: ['chapter_number', 'title', 'world_theme', 'knowledge_shards', 'task_gate', 'boss'],
+        required: ['chapter_number', 'title', 'focus_summary'],
         additionalProperties: false,
       },
     },
+    chapter_1: {
+      type: 'object',
+      properties: SINGLE_CHAPTER_PROPERTIES,
+      required: ['chapter_number', 'title', 'world_theme', 'knowledge_shards', 'task_gate', 'boss'],
+      additionalProperties: false,
+    },
   },
-  required: ['book_title', 'author', 'description', 'chapters'],
+  required: ['book_title', 'author', 'description', 'domain_mode', 'chapter_outline', 'chapter_1'],
+  additionalProperties: false,
+};
+
+const SINGLE_CHAPTER_SCHEMA: Record<string, unknown> = {
+  type: 'object',
+  properties: SINGLE_CHAPTER_PROPERTIES,
+  required: ['chapter_number', 'title', 'world_theme', 'knowledge_shards', 'task_gate', 'boss'],
   additionalProperties: false,
 };
 
 const DEFAULT_THEMES = [
-  { sky_hex: '#EEF2FF', ground_hex: '#F8FAFC', accent_hex: '#EA580C', prop_style: 'zen_pillars' },
-  { sky_hex: '#EFF6FF', ground_hex: '#F8FAFC', accent_hex: '#2563EB', prop_style: 'cyber_nodes' },
-  { sky_hex: '#ECFDF5', ground_hex: '#F8FAFC', accent_hex: '#16A34A', prop_style: 'ancient_ruins' },
-  { sky_hex: '#F5F3FF', ground_hex: '#F8FAFC', accent_hex: '#7C3AED', prop_style: 'crystal_spires' },
+  { sky_hex: '#EEF2FF', ground_hex: '#F8FAFC', accent_hex: '#EA580C', prop_style: 'zen_pillars', layout_variant: 'arena_ring' },
+  { sky_hex: '#EFF6FF', ground_hex: '#F8FAFC', accent_hex: '#2563EB', prop_style: 'cyber_nodes', layout_variant: 'zigzag_path' },
+  { sky_hex: '#ECFDF5', ground_hex: '#F8FAFC', accent_hex: '#16A34A', prop_style: 'ancient_ruins', layout_variant: 'twin_platforms' },
+  { sky_hex: '#F5F3FF', ground_hex: '#F8FAFC', accent_hex: '#7C3AED', prop_style: 'crystal_spires', layout_variant: 'citadel_steps' },
 ] as const;
 
-export async function generateWorldBlueprint(
-  bookName: string | null,
-  extractedText: string | null,
-  languageCode = 'en-IN',
-): Promise<{ book_title: string; author: string; description: string; chapters: any[] }> {
+function normalizeChapterPayload(ch: any, chNum: number, forcedDomain?: DomainMode) {
+  const fallback = DEFAULT_THEMES[(chNum - 1) % DEFAULT_THEMES.length];
+  const validProps = new Set(['zen_pillars', 'cyber_nodes', 'ancient_ruins', 'crystal_spires']);
+  const validDomains = new Set(['python_coding', 'machine_learning', 'ai_systems', 'general_adventure']);
+  const validLayouts = new Set(['arena_ring', 'zigzag_path', 'twin_platforms', 'citadel_steps']);
+
+  const rawTheme = ch.world_theme || {};
+  const propStyle = validProps.has(String(rawTheme.prop_style)) ? String(rawTheme.prop_style) : fallback.prop_style;
+  const domainMode = forcedDomain
+    ? forcedDomain
+    : validDomains.has(String(rawTheme.domain_mode))
+    ? (String(rawTheme.domain_mode) as DomainMode)
+    : 'general_adventure';
+  const layoutVariant = validLayouts.has(String(rawTheme.layout_variant))
+    ? String(rawTheme.layout_variant)
+    : fallback.layout_variant;
+  const accentHex = safeHex(String(rawTheme.accent_hex || ''), fallback.accent_hex);
+
+  const theme = {
+    sky_hex: safeHex(String(rawTheme.sky_hex || ''), fallback.sky_hex),
+    ground_hex: safeHex(String(rawTheme.ground_hex || ''), fallback.ground_hex),
+    accent_hex: accentHex,
+    prop_style: propStyle,
+    domain_mode: domainMode,
+    layout_variant: layoutVariant,
+  };
+
+  const rawShards = Array.isArray(ch.knowledge_shards) ? ch.knowledge_shards : [];
+  const shards = [0, 1, 2].map((sIdx) => {
+    const src = rawShards[sIdx] || {};
+    const sTitle = String(src.title || `Shard ${sIdx + 1}`).trim();
+    const sSummary = String(src.summary || 'Core insight from this chapter.').trim();
+    const sNarr = String(src.narration_script || sSummary).trim();
+    return {
+      title: sTitle,
+      summary: sSummary,
+      narration_script: sNarr,
+      concept_svg: renderConceptSvg(
+        accentHex,
+        String(src.diagram_badge || `SHARD ${sIdx + 1}`),
+        sTitle,
+        String(src.diagram_from || 'Core Idea'),
+        String(src.diagram_to || 'Mastery'),
+        sSummary,
+      ),
+    };
+  });
+
+  const rawGate = ch.task_gate || {};
+  let options: string[] = Array.isArray(rawGate.options)
+    ? rawGate.options.map((o: unknown) => String(o).trim()).filter(Boolean)
+    : [];
+  if (options.length < 2) {
+    options = ['Apply the chapter principle', 'Ignore the system', 'Skip practice'];
+  }
+  let correctIdx = Number(rawGate.correct_index ?? 0);
+  if (Number.isNaN(correctIdx) || correctIdx < 0 || correctIdx >= options.length) {
+    correctIdx = 0;
+  }
+
+  const rawBoss = ch.boss || {};
+  const bossName = String(rawBoss.name || `Chapter ${chNum} Guardian`).trim();
+  let rubric: string[] = Array.isArray(rawBoss.grading_rubric)
+    ? rawBoss.grading_rubric.map((r: unknown) => String(r).trim()).filter(Boolean)
+    : [];
+  if (rubric.length === 0) {
+    rubric = ['Explains the core concept clearly', 'Uses chapter reasoning'];
+  }
+
+  return {
+    chapter_number: chNum,
+    title: String(ch.title || `Chapter ${chNum}`).trim(),
+    world_theme: theme,
+    knowledge_shards: shards,
+    task_gate: {
+      scenario: String(rawGate.scenario || 'Solve this challenge to lower the Boss shield.').trim(),
+      code_snippet: String(rawGate.code_snippet || '').trim(),
+      options: options.slice(0, 4),
+      correct_index: correctIdx,
+      explanation: String(rawGate.explanation || 'Applying the concept unlocks mastery.').trim(),
+    },
+    boss: {
+      name: bossName,
+      title: String(rawBoss.title || `Guardian of Chapter ${chNum}`).trim(),
+      intro_speech: String(rawBoss.intro_speech || `I am ${bossName}! Prove your mastery!`).trim(),
+      challenge_question: String(rawBoss.challenge_question || 'Explain the core lesson of this island.').trim(),
+      grading_rubric: rubric.slice(0, 4),
+    },
+    xp_reward: chNum >= 4 ? 200 : 150,
+  };
+}
+
+function domainPromptGuidance(): string {
+  return (
+    'Detect the book subject `domain_mode`:\n' +
+    '- `"python_coding"` for Python/programming books -> `task_gate.code_snippet` MUST be a real 3-6 line Python snippet with a bug or output puzzle!\n' +
+    '- `"machine_learning"` for ML/Deep Learning/Data Science books -> `task_gate.code_snippet` MUST be a concise equation/hyperparameter trace (e.g. `loss = (y - y_hat)^2`, `lr = 0.01`, `ReLU(z)`)!\n' +
+    '- `"ai_systems"` for AI/LLM/Agents/Architecture books -> `task_gate.code_snippet` MUST be an AI pipeline trace (e.g. `Query -> Retriever -> Context -> LLM`)!\n' +
+    '- `"general_adventure"` for non-tech/philosophy/history/habits books -> `task_gate.code_snippet` should be `""` (empty string) and `task_gate.scenario` a vivid real-life decision!\n'
+  );
+}
+
+export async function generateBookIndexAndChapter1(params: {
+  bookName: string | null;
+  indexText: string;
+  chapter1Text: string;
+  languageCode?: string;
+}): Promise<{
+  book_title: string;
+  author: string;
+  description: string;
+  domain_mode: DomainMode;
+  chapter_outline: ChapterOutlineItem[];
+  chapter_1: ReturnType<typeof normalizeChapterPayload>;
+}> {
   const client = getClient();
-  const langName = LANGUAGE_MAP[languageCode]?.name || 'English (India)';
+  const langCode = params.languageCode || 'en-IN';
+  const langName = LANGUAGE_MAP[langCode]?.name || 'English (India)';
 
   let sourceContext = '';
-  if (bookName) sourceContext += `Book Title: ${bookName.trim()}\n`;
-  if (extractedText) sourceContext += `Extracted Book Text:\n${extractedText.slice(0, 16000)}\n`;
+  if (params.bookName) sourceContext += `Book Title: ${params.bookName.trim()}\n`;
+  if (params.indexText) sourceContext += `\nBook Index / Table of Contents Excerpt:\n${params.indexText.slice(0, 4500)}\n`;
+  if (params.chapter1Text) sourceContext += `\nChapter 1 Content Excerpt:\n${params.chapter1Text.slice(0, 9000)}\n`;
 
   const systemPrompt =
     'You are a 3D educational game architect for Adhyay. ' +
-    'Convert the given book title or PDF text into a 4-island playable 3D adventure (Chapter 1 to Final Boss Chapter 4). ' +
-    'For EACH chapter:\n' +
-    '- `world_theme`: light atmospheric `sky_hex` (e.g. #EEF2FF), clean `ground_hex` (e.g. #F8FAFC), bold `accent_hex` (#EA580C/#2563EB/#16A34A/#7C3AED), ' +
-    'and `prop_style` (one of zen_pillars, cyber_nodes, ancient_ruins, crystal_spires).\n' +
-    '- `knowledge_shards`: EXACTLY 3 shards, each with `title`, 2-sentence `summary`, conversational `narration_script`, ' +
-    'short `diagram_badge` (2-8 chars), `diagram_from` (short cause/input label), and `diagram_to` (short effect/output label).\n' +
-    '- `task_gate`: practical `scenario`, 3 concise `options`, 0-based `correct_index`, and 1-sentence `explanation`.\n' +
-    '- `boss`: thematic Boss with `name`, `title`, 1-sentence `intro_speech`, conceptual `challenge_question`, and 3 `grading_rubric` items.\n' +
-    `Write all user-facing text in ${langName} (${languageCode}). Output strictly valid JSON matching the schema.`;
+    'To stay fast and focused, extract ONLY:\n' +
+    '1. `chapter_outline`: 4 progressive chapters from the book Index/TOC (`chapter_number` 1..4, `title`, `focus_summary`).\n' +
+    '2. `chapter_1`: Build ONLY Chapter 1 as a playable 3D island right now!\n' +
+    domainPromptGuidance() +
+    'For `chapter_1`: pick distinct `world_theme`, 3 `knowledge_shards` with short diagram labels, domain-tailored `task_gate`, and `boss`. ' +
+    `Write all user-facing strings in ${langName} (${langCode}). Return strictly valid JSON.`;
 
   try {
     let payload: Record<string, any> | null = null;
@@ -271,13 +457,13 @@ export async function generateWorldBlueprint(
         model: 'sarvam-105b',
         reasoning_effort: null as unknown as SarvamAI.ReasoningEffort,
         temperature: attemptIdx === 0 ? 0.35 : 0.2,
-        max_tokens: 8192,
+        max_tokens: 4096,
         response_format: {
           type: 'json_schema',
           json_schema: {
-            name: 'adhyay_3d_blueprint',
+            name: 'adhyay_index_and_ch1',
             strict: true,
-            schema: WORLD_BLUEPRINT_SCHEMA,
+            schema: INDEX_AND_CHAPTER1_SCHEMA,
           },
         } as unknown as SarvamAI.ResponseFormat,
         messages: [
@@ -298,100 +484,103 @@ export async function generateWorldBlueprint(
       throw new SarvamAPIError(`Sarvam 105B returned malformed JSON: ${String(lastErr)}`, 502);
     }
 
-    const rawChapters = Array.isArray(payload.chapters) ? payload.chapters : [];
-    if (rawChapters.length === 0) {
-      throw new SarvamAPIError('Sarvam 105B returned zero chapters.', 422);
+    const validDomains = new Set(['python_coding', 'machine_learning', 'ai_systems', 'general_adventure']);
+    const domainMode: DomainMode = validDomains.has(String(payload.domain_mode))
+      ? (String(payload.domain_mode) as DomainMode)
+      : 'general_adventure';
+
+    const rawOutline = Array.isArray(payload.chapter_outline) ? payload.chapter_outline : [];
+    const outline: ChapterOutlineItem[] = rawOutline.slice(0, 5).map((item: any, idx: number) => ({
+      chapter_number: idx + 1,
+      title: String(item.title || `Chapter ${idx + 1}`).trim(),
+      focus_summary: String(item.focus_summary || '').trim(),
+    }));
+    if (outline.length === 0) {
+      outline.push({ chapter_number: 1, title: 'Chapter 1: Foundations', focus_summary: 'Core fundamentals' });
     }
 
-    const validProps = new Set(['zen_pillars', 'cyber_nodes', 'ancient_ruins', 'crystal_spires']);
-    const chapters = rawChapters.slice(0, 5).map((ch: any, idx: number) => {
-      const chNum = idx + 1;
-      const fallback = DEFAULT_THEMES[idx % DEFAULT_THEMES.length];
-      const rawTheme = ch.world_theme || {};
-      const propStyle = validProps.has(String(rawTheme.prop_style))
-        ? String(rawTheme.prop_style)
-        : fallback.prop_style;
-      const accentHex = safeHex(String(rawTheme.accent_hex || ''), fallback.accent_hex);
-
-      const theme = {
-        sky_hex: safeHex(String(rawTheme.sky_hex || ''), fallback.sky_hex),
-        ground_hex: safeHex(String(rawTheme.ground_hex || ''), fallback.ground_hex),
-        accent_hex: accentHex,
-        prop_style: propStyle,
-      };
-
-      const rawShards = Array.isArray(ch.knowledge_shards) ? ch.knowledge_shards : [];
-      const shards = [0, 1, 2].map((sIdx) => {
-        const src = rawShards[sIdx] || {};
-        const sTitle = String(src.title || `Shard ${sIdx + 1}`).trim();
-        const sSummary = String(src.summary || 'Core insight from this chapter.').trim();
-        const sNarr = String(src.narration_script || sSummary).trim();
-        return {
-          title: sTitle,
-          summary: sSummary,
-          narration_script: sNarr,
-          concept_svg: renderConceptSvg(
-            accentHex,
-            String(src.diagram_badge || `SHARD ${sIdx + 1}`),
-            sTitle,
-            String(src.diagram_from || 'Core Idea'),
-            String(src.diagram_to || 'Mastery'),
-            sSummary,
-          ),
-        };
-      });
-
-      const rawGate = ch.task_gate || {};
-      let options: string[] = Array.isArray(rawGate.options)
-        ? rawGate.options.map((o: unknown) => String(o).trim()).filter(Boolean)
-        : [];
-      if (options.length < 2) {
-        options = ['Apply the chapter principle', 'Ignore the system', 'Skip practice'];
-      }
-      let correctIdx = Number(rawGate.correct_index ?? 0);
-      if (Number.isNaN(correctIdx) || correctIdx < 0 || correctIdx >= options.length) {
-        correctIdx = 0;
-      }
-
-      const rawBoss = ch.boss || {};
-      const bossName = String(rawBoss.name || `Chapter ${chNum} Guardian`).trim();
-      let rubric: string[] = Array.isArray(rawBoss.grading_rubric)
-        ? rawBoss.grading_rubric.map((r: unknown) => String(r).trim()).filter(Boolean)
-        : [];
-      if (rubric.length === 0) {
-        rubric = ['Explains the core concept clearly', 'Uses chapter reasoning'];
-      }
-
-      return {
-        chapter_number: chNum,
-        title: String(ch.title || `Chapter ${chNum}`).trim(),
-        world_theme: theme,
-        knowledge_shards: shards,
-        task_gate: {
-          scenario: String(rawGate.scenario || 'Solve this challenge to lower the Boss shield.').trim(),
-          options: options.slice(0, 4),
-          correct_index: correctIdx,
-          explanation: String(rawGate.explanation || 'Applying the concept unlocks mastery.').trim(),
-        },
-        boss: {
-          name: bossName,
-          title: String(rawBoss.title || `Guardian of Chapter ${chNum}`).trim(),
-          intro_speech: String(rawBoss.intro_speech || `I am ${bossName}! Prove your mastery!`).trim(),
-          challenge_question: String(rawBoss.challenge_question || 'Explain the core lesson of this island.').trim(),
-          grading_rubric: rubric.slice(0, 4),
-        },
-        xp_reward: chNum >= 4 ? 200 : 150,
-      };
-    });
+    const chapter1 = normalizeChapterPayload(payload.chapter_1 || {}, 1, domainMode);
+    if (outline[0] && chapter1.title) outline[0].title = chapter1.title;
 
     return {
-      book_title: String(payload.book_title || bookName || 'Untitled 3D Book World').trim(),
+      book_title: String(payload.book_title || params.bookName || 'Untitled 3D Book World').trim(),
       author: String(payload.author || 'Unknown Author').trim(),
-      description: String(payload.description || 'A procedurally generated 3D Adhyay book world.').trim(),
-      chapters,
+      description: String(payload.description || 'A chapter-by-chapter 3D Adhyay learning world.').trim(),
+      domain_mode: domainMode,
+      chapter_outline: outline,
+      chapter_1: chapter1,
     };
   } catch (err) {
-    rethrowApiError('Sarvam 105B (3D World Blueprint)', err);
+    rethrowApiError('Sarvam 105B (Index + Chapter 1 Generation)', err);
+  }
+}
+
+export async function generateSingleChapterIsland(params: {
+  bookTitle: string;
+  domainMode: DomainMode;
+  chapterNumber: number;
+  outlineItem: ChapterOutlineItem;
+  chapterTextSlice: string;
+  previousTitles: string[];
+  languageCode?: string;
+}): Promise<ReturnType<typeof normalizeChapterPayload>> {
+  const client = getClient();
+  const langCode = params.languageCode || 'en-IN';
+  const langName = LANGUAGE_MAP[langCode]?.name || 'English (India)';
+  const fallback = DEFAULT_THEMES[(params.chapterNumber - 1) % DEFAULT_THEMES.length];
+
+  const systemPrompt =
+    'You are a 3D educational game architect for Adhyay. ' +
+    `Generate ONLY Chapter ${params.chapterNumber} as a unique, spacious 3D island level that feels distinct from earlier chapters (${params.previousTitles.join(', ') || 'none'}). ` +
+    `Use \`domain_mode\`: "${params.domainMode}", \`layout_variant\`: "${fallback.layout_variant}", and \`prop_style\`: "${fallback.prop_style}".\n` +
+    domainPromptGuidance() +
+    `Write all user-facing strings in ${langName} (${langCode}). Return strictly valid JSON.`;
+
+  const userPrompt =
+    `Book Title: ${params.bookTitle}\n` +
+    `Chapter ${params.chapterNumber} Title: ${params.outlineItem.title}\n` +
+    `Chapter Focus: ${params.outlineItem.focus_summary}\n\n` +
+    `Chapter Content Excerpt:\n${(params.chapterTextSlice || params.outlineItem.focus_summary).slice(0, 9000)}`;
+
+  try {
+    let payload: Record<string, any> | null = null;
+    let lastErr: unknown = null;
+
+    for (let attemptIdx = 0; attemptIdx < 2; attemptIdx++) {
+      const response = await client.chat.completions({
+        model: 'sarvam-105b',
+        reasoning_effort: null as unknown as SarvamAI.ReasoningEffort,
+        temperature: attemptIdx === 0 ? 0.35 : 0.2,
+        max_tokens: 3200,
+        response_format: {
+          type: 'json_schema',
+          json_schema: {
+            name: 'adhyay_single_chapter',
+            strict: true,
+            schema: SINGLE_CHAPTER_SCHEMA,
+          },
+        } as unknown as SarvamAI.ResponseFormat,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt },
+        ],
+      });
+      const rawContent = response.choices[0]?.message?.content || '';
+      try {
+        payload = extractJsonPayload(rawContent);
+        break;
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+
+    if (!payload) {
+      throw new SarvamAPIError(`Sarvam 105B returned malformed JSON for Chapter ${params.chapterNumber}: ${String(lastErr)}`, 502);
+    }
+
+    return normalizeChapterPayload(payload, params.chapterNumber, params.domainMode);
+  } catch (err) {
+    rethrowApiError(`Sarvam 105B (Chapter ${params.chapterNumber} Generation)`, err);
   }
 }
 

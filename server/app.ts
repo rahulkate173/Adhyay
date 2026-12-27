@@ -6,12 +6,16 @@ import { isSarvamConfigured, LANGUAGE_MAP, SUPPORTED_LANGUAGES } from './config.
 import { ensureDbReady } from './db.js';
 import { fetchGutenbergText, searchFreeBooks } from './services/bookSourceService.js';
 import {
+  type ChapterOutlineItem,
+  type DomainMode,
   evaluateBossAttackWithPrism,
   extractPdfText,
+  generateBookIndexAndChapter1,
   generateBossHint,
-  generateWorldBlueprint,
+  generateSingleChapterIsland,
   SarvamAPIError,
   SarvamConfigError,
+  splitBookIntoIndexAndChapters,
   synthesizeSpeechCached,
   transcribeAudio,
   translateTextCached,
@@ -159,6 +163,19 @@ async function getWorldDetailResponse(db: Client, worldRow: Row, username?: stri
 
   const chaptersOut = buildChaptersOut(chRes.rows, progressMap);
   const completedChapters = chaptersOut.filter((c) => c.status === 'completed').length;
+  let chapterOutline: ChapterOutlineItem[] = [];
+  try {
+    chapterOutline = JSON.parse(String(worldRow.chapter_outline_json || '[]'));
+  } catch {
+    chapterOutline = [];
+  }
+  if (chapterOutline.length === 0) {
+    chapterOutline = chaptersOut.map((c) => ({
+      chapter_number: c.chapter_number,
+      title: c.title,
+      focus_summary: '',
+    }));
+  }
 
   return {
     id: worldId,
@@ -167,9 +184,10 @@ async function getWorldDetailResponse(db: Client, worldRow: Row, username?: stri
     description: String(worldRow.description),
     source_type: String(worldRow.source_type),
     accent_hex: String(worldRow.accent_hex),
-    total_chapters: Number(worldRow.total_chapters),
+    total_chapters: Math.max(Number(worldRow.total_chapters), chapterOutline.length, chaptersOut.length),
     completed_chapters: completedChapters,
     created_at: String(worldRow.created_at),
+    chapter_outline: chapterOutline,
     chapters: chaptersOut,
   };
 }
@@ -184,12 +202,14 @@ async function insertWorldWithChapters(
     sourceFilename?: string | null;
     extractedText: string;
     accentHex: string;
+    totalChapters: number;
+    chapterOutline: ChapterOutlineItem[];
     chapters: any[];
   },
 ): Promise<Row> {
   const insertWorld = await db.execute({
-    sql: `INSERT INTO book_worlds (title, author, description, source_type, source_filename, extracted_text, accent_hex, total_chapters)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    sql: `INSERT INTO book_worlds (title, author, description, source_type, source_filename, extracted_text, accent_hex, total_chapters, chapter_outline_json)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     args: [
       params.title,
       params.author,
@@ -198,7 +218,8 @@ async function insertWorldWithChapters(
       params.sourceFilename || null,
       params.extractedText.slice(0, 50000),
       params.accentHex,
-      params.chapters.length,
+      params.totalChapters,
+      JSON.stringify(params.chapterOutline),
     ],
   });
   const worldId = Number(insertWorld.lastInsertRowid);
@@ -643,8 +664,19 @@ app.post('/worlds/create', async (c) => {
     }
   }
 
-  const blueprint = await generateWorldBlueprint(cleanName || null, extractedText, validLang);
-  const accent = blueprint.chapters[0]?.world_theme?.accent_hex || '#EA580C';
+  const slices = extractedText ? splitBookIntoIndexAndChapters(extractedText) : { index_text: '', chapters_map: {} };
+  const blueprint = await generateBookIndexAndChapter1({
+    bookName: cleanName || null,
+    indexText: slices.index_text,
+    chapter1Text: slices.chapters_map['1'] || extractedText || '',
+    languageCode: validLang,
+  });
+  const accent = blueprint.chapter_1.world_theme.accent_hex || '#EA580C';
+  const storedPayload = JSON.stringify({
+    domain_mode: blueprint.domain_mode,
+    index_text: slices.index_text,
+    chapters_map: slices.chapters_map,
+  });
 
   const worldRow = await insertWorldWithChapters(db, {
     title: cleanName || blueprint.book_title,
@@ -652,9 +684,11 @@ app.post('/worlds/create', async (c) => {
     description: blueprint.description,
     sourceType,
     sourceFilename,
-    extractedText: extractedText || '',
+    extractedText: storedPayload,
     accentHex: accent,
-    chapters: blueprint.chapters,
+    totalChapters: blueprint.chapter_outline.length,
+    chapterOutline: blueprint.chapter_outline,
+    chapters: [blueprint.chapter_1],
   });
 
   return c.json(await getWorldDetailResponse(db, worldRow));
@@ -706,17 +740,131 @@ app.post('/worlds/from-library', async (c) => {
     extractedText = `Book Title: ${cleanTitle}\nAuthor: ${body.author || 'Unknown'}\nSubjects: ${subjectsStr}`;
   }
 
-  const blueprint = await generateWorldBlueprint(cleanTitle, extractedText, validLang);
-  const accent = blueprint.chapters[0]?.world_theme?.accent_hex || '#EA580C';
+  const slices = splitBookIntoIndexAndChapters(extractedText);
+  const blueprint = await generateBookIndexAndChapter1({
+    bookName: cleanTitle,
+    indexText: slices.index_text,
+    chapter1Text: slices.chapters_map['1'] || extractedText,
+    languageCode: validLang,
+  });
+  const accent = blueprint.chapter_1.world_theme.accent_hex || '#EA580C';
+  const storedPayload = JSON.stringify({
+    domain_mode: blueprint.domain_mode,
+    index_text: slices.index_text,
+    chapters_map: slices.chapters_map,
+  });
 
   const worldRow = await insertWorldWithChapters(db, {
     title: cleanTitle,
     author: (body.author || '').trim() || blueprint.author,
     description: blueprint.description,
     sourceType: body.source || 'library',
-    extractedText,
+    extractedText: storedPayload,
     accentHex: accent,
-    chapters: blueprint.chapters,
+    totalChapters: blueprint.chapter_outline.length,
+    chapterOutline: blueprint.chapter_outline,
+    chapters: [blueprint.chapter_1],
+  });
+
+  return c.json(await getWorldDetailResponse(db, worldRow, body.username));
+});
+
+app.post('/worlds/:worldId/chapters/:chapterNumber/generate', async (c) => {
+  const db = await ensureDbReady();
+  const worldId = Number(c.req.param('worldId'));
+  const chapterNumber = Number(c.req.param('chapterNumber'));
+  const body = await c.req.json<{ username?: string; language_code?: string }>().catch(() => ({} as any));
+
+  const worldRes = await db.execute({ sql: 'SELECT * FROM book_worlds WHERE id = ? LIMIT 1', args: [worldId] });
+  if (worldRes.rows.length === 0) return c.json({ detail: '3D Book World not found.' }, 404);
+  const worldRow = worldRes.rows[0];
+
+  // Idempotent: if already generated, return full world detail immediately
+  const existingCh = await db.execute({
+    sql: 'SELECT id FROM chapter_islands WHERE world_id = ? AND chapter_number = ? LIMIT 1',
+    args: [worldId, chapterNumber],
+  });
+  if (existingCh.rows.length > 0) {
+    return c.json(await getWorldDetailResponse(db, worldRow, body.username));
+  }
+
+  // Enforce chapter-by-chapter progression (previous chapter must be completed)
+  if (chapterNumber > 1) {
+    const prevCh = await db.execute({
+      sql: 'SELECT id FROM chapter_islands WHERE world_id = ? AND chapter_number = ? LIMIT 1',
+      args: [worldId, chapterNumber - 1],
+    });
+    if (prevCh.rows.length === 0) {
+      return c.json({ detail: `Chapter ${chapterNumber - 1} must be unlocked first.` }, 403);
+    }
+    if (body.username) {
+      const userRes = await db.execute({
+        sql: 'SELECT id FROM users WHERE username = ? LIMIT 1',
+        args: [String(body.username).trim()],
+      });
+      if (userRes.rows.length > 0) {
+        const prevProg = await db.execute({
+          sql: 'SELECT completed FROM user_chapter_progress WHERE user_id = ? AND chapter_id = ? LIMIT 1',
+          args: [Number(userRes.rows[0].id), Number(prevCh.rows[0].id)],
+        });
+        if (prevProg.rows.length === 0 || Number(prevProg.rows[0].completed) !== 1) {
+          return c.json({ detail: `Defeat Chapter ${chapterNumber - 1}'s Boss first!` }, 403);
+        }
+      }
+    }
+  }
+
+  let outline: ChapterOutlineItem[] = [];
+  try {
+    outline = JSON.parse(String(worldRow.chapter_outline_json || '[]'));
+  } catch {
+    outline = [];
+  }
+  const outlineItem = outline.find((o) => Number(o.chapter_number) === chapterNumber) || {
+    chapter_number: chapterNumber,
+    title: `Chapter ${chapterNumber}`,
+    focus_summary: `Continue mastering ${String(worldRow.title)}`,
+  };
+
+  let domainMode: DomainMode = 'general_adventure';
+  let chapterSlice = '';
+  try {
+    const parsedText = JSON.parse(String(worldRow.extracted_text || '{}'));
+    if (parsedText.domain_mode) domainMode = parsedText.domain_mode as DomainMode;
+    chapterSlice = String(parsedText.chapters_map?.[String(chapterNumber)] || '');
+  } catch {
+    chapterSlice = String(worldRow.extracted_text || '');
+  }
+
+  const prevChapters = await db.execute({
+    sql: 'SELECT title FROM chapter_islands WHERE world_id = ? ORDER BY chapter_number ASC',
+    args: [worldId],
+  });
+  const previousTitles = prevChapters.rows.map((r) => String(r.title));
+
+  const newChapter = await generateSingleChapterIsland({
+    bookTitle: String(worldRow.title),
+    domainMode,
+    chapterNumber,
+    outlineItem,
+    chapterTextSlice: chapterSlice,
+    previousTitles,
+    languageCode: validateLanguage(body.language_code),
+  });
+
+  await db.execute({
+    sql: `INSERT OR IGNORE INTO chapter_islands (world_id, chapter_number, title, world_theme_json, knowledge_shards_json, task_gate_json, boss_json, xp_reward)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    args: [
+      worldId,
+      newChapter.chapter_number,
+      newChapter.title,
+      JSON.stringify(newChapter.world_theme),
+      JSON.stringify(newChapter.knowledge_shards),
+      JSON.stringify(newChapter.task_gate),
+      JSON.stringify(newChapter.boss),
+      newChapter.xp_reward,
+    ],
   });
 
   return c.json(await getWorldDetailResponse(db, worldRow, body.username));

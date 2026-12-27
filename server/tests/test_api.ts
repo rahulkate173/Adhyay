@@ -9,7 +9,7 @@ process.env.TEST_DB_URL = `file:${testDbPath.replace(/\\/g, '/')}`;
 const { app } = await import('../app.js');
 const { resetDbForTests } = await import('../db.js');
 const { cleanGutenbergText } = await import('../services/bookSourceService.js');
-const { normalizeAudioMime } = await import('../services/sarvamService.js');
+const { normalizeAudioMime, splitBookIntoIndexAndChapters } = await import('../services/sarvamService.js');
 
 async function reqJson(urlPath: string, init?: RequestInit) {
   const res = await app.request(`http://localhost${urlPath}`, init);
@@ -78,6 +78,28 @@ try {
   assert.equal(prog.status, 200);
   assert.deepEqual(prog.data.shards_collected, [0, 1]);
 
+  // Verify index outline + domain_mode + layout_variant + code_snippet + lazy endpoint guard
+  assert.ok(Array.isArray(world1.data.chapter_outline));
+  assert.equal(world1.data.chapter_outline.length, 4);
+  assert.equal(ch1.world_theme.domain_mode, 'python_coding');
+  assert.ok(ch1.world_theme.layout_variant);
+  assert.ok(ch1.task_gate.code_snippet);
+
+  const lockedGen = await reqJson(`/api/worlds/${world1.data.id}/chapters/5/generate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'TsJudge', language_code: 'en-IN' }),
+  });
+  assert.equal(lockedGen.status, 403);
+
+  const idempotentGen = await reqJson(`/api/worlds/${world1.data.id}/chapters/2/generate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'TsJudge', language_code: 'en-IN' }),
+  });
+  assert.equal(idempotentGen.status, 200);
+  assert.equal(idempotentGen.data.chapters.length, 4);
+
   // 4. Free Library search + cached import
   const curated = await reqJson('/api/library/search');
   assert.equal(curated.status, 200);
@@ -103,6 +125,14 @@ try {
     'Header\n*** START OF THE PROJECT GUTENBERG EBOOK TEST ***\nCHAPTER I\nReal text here.\n*** END OF THE PROJECT GUTENBERG EBOOK TEST ***\nFooter',
   );
   assert.ok(!cleaned.includes('Header') && !cleaned.includes('Footer') && cleaned.includes('Real text here.'));
+  const longCh1 = 'Variables store names pointing to objects in memory. x = 42 assigns an integer. '.repeat(6);
+  const longCh2 = 'Functions encapsulate reusable logic with def and return clean results. '.repeat(6);
+  const slices = splitBookIntoIndexAndChapters(
+    `Table of Contents\n1. Variables\n2. Functions\nCHAPTER 1\n${longCh1}\nCHAPTER 2\n${longCh2}`,
+  );
+  assert.ok(slices.index_text.includes('Table of Contents'));
+  assert.ok(Object.keys(slices.chapters_map).length >= 2);
+  assert.ok(slices.chapters_map['1'].includes('Variables store names'));
 
   // 6. Leaderboard
   const lb = await reqJson('/api/leaderboard');

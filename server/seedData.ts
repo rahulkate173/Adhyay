@@ -54,7 +54,7 @@ export const SEED_WORLDS = [
       {
         chapter_number: 1,
         title: 'Island of Variables & Memory',
-        world_theme: { sky_hex: '#EFF6FF', ground_hex: '#F8FAFC', accent_hex: '#2563EB', prop_style: 'cyber_nodes' },
+        world_theme: { sky_hex: '#EFF6FF', ground_hex: '#F8FAFC', accent_hex: '#2563EB', prop_style: 'cyber_nodes', domain_mode: 'python_coding', layout_variant: 'arena_ring' },
         knowledge_shards: [
           {
             title: 'Name-to-Object Binding',
@@ -80,6 +80,7 @@ export const SEED_WORLDS = [
         ],
         task_gate: {
           scenario: 'You run `a = 10; b = a; a = 25`. What does `b` evaluate to?',
+          code_snippet: 'a = 10\nb = a\na = 25\nprint(b)  # What prints?',
           options: ['25', '10', 'Error: `a` was overwritten'],
           correct_index: 1,
           explanation: '`b` still points to the original `10` object while `a` rebounds to `25`.',
@@ -101,7 +102,7 @@ export const SEED_WORLDS = [
       {
         chapter_number: 2,
         title: 'Boolean Sanctuary (If / Elif)',
-        world_theme: { sky_hex: '#FFF7ED', ground_hex: '#FAFAF9', accent_hex: '#EA580C', prop_style: 'zen_pillars' },
+        world_theme: { sky_hex: '#FFF7ED', ground_hex: '#FAFAF9', accent_hex: '#EA580C', prop_style: 'zen_pillars', domain_mode: 'python_coding', layout_variant: 'zigzag_path' },
         knowledge_shards: [
           {
             title: 'Boolean Truth Gates',
@@ -124,6 +125,7 @@ export const SEED_WORLDS = [
         ],
         task_gate: {
           scenario: "Given `s = 85`, what runs in `if s >= 50: hit() elif s >= 80: crit()`?",
+          code_snippet: 's = 85\nif s >= 50:\n    print("hit()")\nelif s >= 80:\n    print("crit()")',
           options: ['Only `hit()`', 'Only `crit()`', 'Both `hit()` and `crit()`'],
           correct_index: 0,
           explanation: 'Because `85 >= 50` is checked first and is True, `hit()` runs and `elif` is skipped.',
@@ -145,7 +147,7 @@ export const SEED_WORLDS = [
       {
         chapter_number: 3,
         title: 'Crystal Call-Stack Spires',
-        world_theme: { sky_hex: '#F5F3FF', ground_hex: '#FAF5FF', accent_hex: '#7C3AED', prop_style: 'crystal_spires' },
+        world_theme: { sky_hex: '#F5F3FF', ground_hex: '#FAF5FF', accent_hex: '#7C3AED', prop_style: 'crystal_spires', domain_mode: 'python_coding', layout_variant: 'twin_platforms' },
         knowledge_shards: [
           {
             title: 'Local Stack Frames',
@@ -168,6 +170,7 @@ export const SEED_WORLDS = [
         ],
         task_gate: {
           scenario: 'A function computes `total = a + b` and ends with `print(total)` instead of `return total`. What does `res = add(2, 3)` store?',
+          code_snippet: 'def add(a, b):\n    total = a + b\n    print(total)\n\nres = add(2, 3)\nprint(repr(res))',
           options: ['5', 'None', "'5'"],
           correct_index: 1,
           explanation: 'Without an explicit `return`, Python functions implicitly return `None`.',
@@ -189,7 +192,7 @@ export const SEED_WORLDS = [
       {
         chapter_number: 4,
         title: 'Ancient Ruins of Recursion',
-        world_theme: { sky_hex: '#FEF2F2', ground_hex: '#FAF9F6', accent_hex: '#DC2626', prop_style: 'ancient_ruins' },
+        world_theme: { sky_hex: '#FEF2F2', ground_hex: '#FAF9F6', accent_hex: '#DC2626', prop_style: 'ancient_ruins', domain_mode: 'python_coding', layout_variant: 'citadel_steps' },
         knowledge_shards: [
           {
             title: 'Recursive Self-Call',
@@ -212,6 +215,7 @@ export const SEED_WORLDS = [
         ],
         task_gate: {
           scenario: 'You write `def countdown(n): print(n); countdown(n - 1)` with no `if` check. What happens?',
+          code_snippet: 'def countdown(n):\n    print(n)\n    countdown(n - 1)  # Missing base case!\n\ncountdown(3)',
           options: ['Stops automatically at 0', 'Raises `RecursionError`', 'Prints only once'],
           correct_index: 1,
           explanation: 'Without a Base Case (`if n <= 0: return`), frames stack infinitely until `RecursionError`.',
@@ -245,7 +249,7 @@ export const SEED_WORLDS = [
       {
         chapter_number: 1,
         title: 'Compounding Zen Peaks',
-        world_theme: { sky_hex: '#FFF7ED', ground_hex: '#FAF8F5', accent_hex: '#EA580C', prop_style: 'zen_pillars' },
+        world_theme: { sky_hex: '#FFF7ED', ground_hex: '#FAF8F5', accent_hex: '#EA580C', prop_style: 'zen_pillars', domain_mode: 'general_adventure', layout_variant: 'arena_ring' },
         knowledge_shards: [
           {
             title: '1% Daily Compounding',
@@ -293,7 +297,7 @@ export const SEED_WORLDS = [
       {
         chapter_number: 2,
         title: 'Cyber Loop Citadel',
-        world_theme: { sky_hex: '#EFF6FF', ground_hex: '#F8FAFC', accent_hex: '#2563EB', prop_style: 'cyber_nodes' },
+        world_theme: { sky_hex: '#EFF6FF', ground_hex: '#F8FAFC', accent_hex: '#2563EB', prop_style: 'cyber_nodes', domain_mode: 'general_adventure', layout_variant: 'zigzag_path' },
         knowledge_shards: [
           {
             title: 'Cue & Craving',
@@ -341,7 +345,7 @@ export const SEED_WORLDS = [
       {
         chapter_number: 3,
         title: 'Ruins of Friction & Space',
-        world_theme: { sky_hex: '#ECFDF5', ground_hex: '#F8FAF9', accent_hex: '#16A34A', prop_style: 'ancient_ruins' },
+        world_theme: { sky_hex: '#ECFDF5', ground_hex: '#F8FAF9', accent_hex: '#16A34A', prop_style: 'ancient_ruins', domain_mode: 'general_adventure', layout_variant: 'twin_platforms' },
         knowledge_shards: [
           {
             title: 'Make Good Cues Obvious',
@@ -389,7 +393,7 @@ export const SEED_WORLDS = [
       {
         chapter_number: 4,
         title: 'Crystal Summit of Identity',
-        world_theme: { sky_hex: '#F5F3FF', ground_hex: '#FAF5FF', accent_hex: '#7C3AED', prop_style: 'crystal_spires' },
+        world_theme: { sky_hex: '#F5F3FF', ground_hex: '#FAF5FF', accent_hex: '#7C3AED', prop_style: 'crystal_spires', domain_mode: 'general_adventure', layout_variant: 'citadel_steps' },
         knowledge_shards: [
           {
             title: 'Identity-Based Habits',
