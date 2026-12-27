@@ -1,9 +1,8 @@
 import crypto from 'node:crypto';
-import type { Client, Row } from '@libsql/client';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { isSarvamConfigured, LANGUAGE_MAP, SUPPORTED_LANGUAGES } from './config.js';
-import { ensureDbReady } from './db.js';
+import { type DbClient, type DbRow, ensureDbReady, getDatabaseBackendLabel } from './db.js';
 import { fetchGutenbergText, searchFreeBooks } from './services/bookSourceService.js';
 import {
   type ChapterOutlineItem,
@@ -69,7 +68,7 @@ function verifyPassword(password: string, storedHash: string | null): boolean {
   return crypto.timingSafeEqual(Buffer.from(dk, 'hex'), Buffer.from(expectedHex, 'hex'));
 }
 
-function rowToUserOut(row: Row) {
+function rowToUserOut(row: DbRow) {
   return {
     id: Number(row.id),
     username: String(row.username),
@@ -82,7 +81,7 @@ function rowToUserOut(row: Row) {
   };
 }
 
-async function getOrCreateUser(db: Client, username: string, preferredLanguage = 'en-IN'): Promise<Row> {
+async function getOrCreateUser(db: DbClient, username: string, preferredLanguage = 'en-IN'): Promise<DbRow> {
   const cleanName = (username || '').trim();
   if (cleanName.length < 2) {
     throw new SarvamAPIError('Username must be at least 2 characters.', 400);
@@ -99,7 +98,7 @@ async function getOrCreateUser(db: Client, username: string, preferredLanguage =
   return created.rows[0];
 }
 
-function buildChaptersOut(chapters: Row[], progressMap: Map<number, Row>) {
+function buildChaptersOut(chapters: DbRow[], progressMap: Map<number, DbRow>) {
   const sorted = [...chapters].sort((a, b) => Number(a.chapter_number) - Number(b.chapter_number));
   let previousCompleted = true;
 
@@ -136,14 +135,14 @@ function buildChaptersOut(chapters: Row[], progressMap: Map<number, Row>) {
   });
 }
 
-async function getWorldDetailResponse(db: Client, worldRow: Row, username?: string) {
+async function getWorldDetailResponse(db: DbClient, worldRow: DbRow, username?: string) {
   const worldId = Number(worldRow.id);
   const chRes = await db.execute({
     sql: 'SELECT * FROM chapter_islands WHERE world_id = ? ORDER BY chapter_number ASC',
     args: [worldId],
   });
 
-  const progressMap = new Map<number, Row>();
+  const progressMap = new Map<number, DbRow>();
   if (username) {
     const userRes = await db.execute({
       sql: 'SELECT id FROM users WHERE username = ? LIMIT 1',
@@ -193,7 +192,7 @@ async function getWorldDetailResponse(db: Client, worldRow: Row, username?: stri
 }
 
 async function insertWorldWithChapters(
-  db: Client,
+  db: DbClient,
   params: {
     title: string;
     author: string;
@@ -206,7 +205,7 @@ async function insertWorldWithChapters(
     chapterOutline: ChapterOutlineItem[];
     chapters: any[];
   },
-): Promise<Row> {
+): Promise<DbRow> {
   const insertWorld = await db.execute({
     sql: `INSERT INTO book_worlds (title, author, description, source_type, source_filename, extracted_text, accent_hex, total_chapters, chapter_outline_json)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -246,9 +245,9 @@ async function insertWorldWithChapters(
 }
 
 async function processBossAttack(
-  db: Client,
-  userRow: Row,
-  chapterRow: Row,
+  db: DbClient,
+  userRow: DbRow,
+  chapterRow: DbRow,
   transcript: string,
   detectedLanguage: string,
   languageCode: string,
@@ -493,6 +492,7 @@ app.get('/health', async (c) => {
     status: 'ok',
     sarvam_configured: isSarvamConfigured(),
     database_connected: true,
+    database_backend: getDatabaseBackendLabel(),
     worlds_count: Number(res.rows[0].cnt),
     sarvam_products: [
       'Document AI (sarvam-vision-v1)',

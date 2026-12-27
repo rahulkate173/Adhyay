@@ -18,10 +18,12 @@
     "@libsql/client": "^0.18.0",
     "dotenv": "^16.4.7",
     "hono": "^4.7.5",
+    "pg": "^8.23.1",
     "sarvamai": "^1.1.25"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
+    "@types/pg": "^8.23.1",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2"
   }

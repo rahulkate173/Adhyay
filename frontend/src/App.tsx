@@ -170,7 +170,7 @@ export function App() {
       }
     } catch (err: unknown) {
       setBootError(
-        err instanceof Error ? err.message : 'Unable to reach Adhyay backend on port 8000.',
+        err instanceof Error ? err.message : 'Unable to reach Adhyay backend API.',
       );
     } finally {
       setBooting(false);
@@ -182,16 +182,24 @@ export function App() {
   }, [boot]);
 
   const enterWorldAsUser = async (authedUser: UserProfile, targetWorldId?: number) => {
-    localStorage.setItem('adhyay_auth_user', authedUser.username);
-    setUser(authedUser);
-    setSelectedLanguage(authedUser.preferred_language || selectedLanguage);
-    setScreen('play');
-    const worldList = await refreshWorlds(authedUser.username);
-    const chosenId = targetWorldId || worldList[0]?.id;
-    if (chosenId) {
-      await loadWorld(chosenId, authedUser.username, authedUser.preferred_language || selectedLanguage);
-    } else {
-      setShowLauncher(true);
+    setBooting(true);
+    setBootError(null);
+    try {
+      localStorage.setItem('adhyay_auth_user', authedUser.username);
+      setUser(authedUser);
+      setSelectedLanguage(authedUser.preferred_language || selectedLanguage);
+      setScreen('play');
+      const worldList = await refreshWorlds(authedUser.username);
+      const chosenId = targetWorldId || worldList[0]?.id;
+      if (chosenId) {
+        await loadWorld(chosenId, authedUser.username, authedUser.preferred_language || selectedLanguage);
+      } else {
+        setShowLauncher(true);
+      }
+    } catch (err: unknown) {
+      setBootError(err instanceof Error ? err.message : 'Failed to load user 3D worlds.');
+    } finally {
+      setBooting(false);
     }
   };
 

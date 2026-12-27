@@ -42,19 +42,49 @@ export function isSarvamConfigured(): boolean {
   return Boolean(key && key !== 'your_sarvam_api_key_here');
 }
 
-export function getDatabaseConfig(): { url: string; authToken?: string } {
+export interface DatabaseConfig {
+  mode: 'postgres' | 'libsql';
+  url: string;
+  authToken?: string;
+  backendLabel: string;
+}
+
+export function getDatabaseConfig(): DatabaseConfig {
+  if (process.env.TEST_DB_URL) {
+    return { mode: 'libsql', url: process.env.TEST_DB_URL, backendLabel: 'sqlite-test' };
+  }
+
+  const supabasePgUrl = (
+    process.env.SUPABASE_DB_URL ||
+    process.env.DATABASE_URL ||
+    process.env.POSTGRES_URL ||
+    process.env.POSTGRES_PRISMA_URL ||
+    ''
+  ).trim();
+  if (supabasePgUrl) {
+    return {
+      mode: 'postgres',
+      url: supabasePgUrl,
+      backendLabel: 'supabase-postgres',
+    };
+  }
+
   const tursoUrl = (process.env.TURSO_DATABASE_URL || process.env.LIBSQL_URL || '').trim();
   if (tursoUrl) {
     return {
+      mode: 'libsql',
       url: tursoUrl,
       authToken: (process.env.TURSO_AUTH_TOKEN || process.env.LIBSQL_AUTH_TOKEN || '').trim() || undefined,
+      backendLabel: 'turso-libsql',
     };
   }
-  if (process.env.TEST_DB_URL) {
-    return { url: process.env.TEST_DB_URL };
-  }
+
   if (process.env.VERCEL) {
-    return { url: 'file:/tmp/adhyay.db' };
+    return { mode: 'libsql', url: 'file:/tmp/adhyay.db', backendLabel: 'sqlite-ephemeral-tmp' };
   }
-  return { url: `file:${path.resolve(process.cwd(), 'adhyay.db').replace(/\\/g, '/')}` };
+  return {
+    mode: 'libsql',
+    url: `file:${path.resolve(process.cwd(), 'adhyay.db').replace(/\\/g, '/')}`,
+    backendLabel: 'sqlite-local',
+  };
 }

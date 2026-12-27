@@ -1,16 +1,164 @@
-import { createClient, type Client } from '@libsql/client';
+import { Pool } from 'pg';
 import { getDatabaseConfig } from './config.js';
 import { SEED_PLAYERS, SEED_WORLDS } from './seedData.js';
 
-let _client: Client | null = null;
+export type DbRow = Record<string, unknown>;
+
+export interface DbResult {
+  rows: DbRow[];
+  lastInsertRowid?: number | bigint;
+}
+
+export interface DbClient {
+  execute(query: string | { sql: string; args?: unknown[] }): Promise<DbResult>;
+  executeMultiple(sql: string): Promise<void>;
+  close(): void;
+}
+
+let _client: DbClient | null = null;
+let _backendLabel = 'sqlite-local';
 let _initPromise: Promise<void> | null = null;
 
-export function getDb(): Client {
-  if (!_client) {
-    const cfg = getDatabaseConfig();
-    _client = createClient(cfg.authToken ? { url: cfg.url, authToken: cfg.authToken } : { url: cfg.url });
+export function getDatabaseBackendLabel(): string {
+  return _backendLabel;
+}
+
+export function translateSqliteToPg(rawSql: string): string {
+  let sql = rawSql.trim();
+  let onConflictDoNothing = false;
+
+  if (/^INSERT\s+OR\s+IGNORE\s+INTO\b/i.test(sql)) {
+    sql = sql.replace(/^INSERT\s+OR\s+IGNORE\s+INTO\b/i, 'INSERT INTO');
+    onConflictDoNothing = true;
   }
-  return _client;
+
+  sql = sql.replace(/datetime\(\s*'now'\s*\)/gi, 'CURRENT_TIMESTAMP');
+
+  // Replace unquoted ? placeholders with $1, $2, ... while preserving '...' string literals
+  let out = '';
+  let paramIndex = 1;
+  let inSingleQuote = false;
+  for (let i = 0; i < sql.length; i++) {
+    const ch = sql[i];
+    if (ch === "'") {
+      if (inSingleQuote && sql[i + 1] === "'") {
+        out += "''";
+        i += 1;
+        continue;
+      }
+      inSingleQuote = !inSingleQuote;
+      out += ch;
+    } else if (ch === '?' && !inSingleQuote) {
+      out += `$${paramIndex++}`;
+    } else {
+      out += ch;
+    }
+  }
+
+  out = out.replace(/;+$/, '');
+
+  if (onConflictDoNothing && !/\bON\s+CONFLICT\b/i.test(out)) {
+    out += ' ON CONFLICT DO NOTHING';
+  } else if (
+    /^\s*INSERT\s+INTO\b/i.test(out) &&
+    !/\bON\s+CONFLICT\b/i.test(out) &&
+    !/\bRETURNING\b/i.test(out)
+  ) {
+    out += ' RETURNING id';
+  }
+
+  return out;
+}
+
+function normalizePgUrl(rawUrl: string): { connectionString: string; ssl: false | { rejectUnauthorized: false } } {
+  const isLocal = /localhost|127\.0\.0\.1/i.test(rawUrl);
+  try {
+    const u = new URL(rawUrl);
+    u.searchParams.delete('sslmode');
+    return {
+      connectionString: u.toString(),
+      ssl: isLocal ? false : { rejectUnauthorized: false },
+    };
+  } catch {
+    return {
+      connectionString: rawUrl,
+      ssl: isLocal ? false : { rejectUnauthorized: false },
+    };
+  }
+}
+
+function createPgAdapter(rawUrl: string): DbClient {
+  const { connectionString, ssl } = normalizePgUrl(rawUrl);
+  const pool = new Pool({
+    connectionString,
+    ssl,
+    max: 5,
+    idleTimeoutMillis: 20_000,
+    connectionTimeoutMillis: 10_000,
+  });
+
+  const normalizeRow = (row: Record<string, unknown>): DbRow => {
+    const out: DbRow = {};
+    for (const [k, v] of Object.entries(row)) {
+      out[k] = v instanceof Date ? v.toISOString() : v;
+    }
+    return out;
+  };
+
+  return {
+    async execute(query: string | { sql: string; args?: unknown[] }): Promise<DbResult> {
+      const sqlText = typeof query === 'string' ? query : query.sql;
+      const args = typeof query === 'string' ? [] : query.args || [];
+      const pgSql = translateSqliteToPg(sqlText);
+      const res = await pool.query(pgSql, args as unknown[]);
+      const rows = (res.rows || []).map(normalizeRow);
+      const rawId = rows[0]?.id;
+      const lastInsertRowid =
+        typeof rawId === 'number' || typeof rawId === 'bigint' || typeof rawId === 'string'
+          ? Number(rawId)
+          : undefined;
+      return { rows, lastInsertRowid };
+    },
+    async executeMultiple(sql: string): Promise<void> {
+      await pool.query(sql);
+    },
+    close(): void {
+      void pool.end().catch(() => {});
+    },
+  };
+}
+
+async function createLibsqlAdapter(url: string, authToken?: string): Promise<DbClient> {
+  const { createClient } = await import('@libsql/client');
+  const raw = createClient(authToken ? { url, authToken } : { url });
+
+  return {
+    async execute(query: string | { sql: string; args?: unknown[] }): Promise<DbResult> {
+      const res = await raw.execute(
+        typeof query === 'string' ? query : { sql: query.sql, args: (query.args || []) as any[] },
+      );
+      return {
+        rows: res.rows as unknown as DbRow[],
+        lastInsertRowid: res.lastInsertRowid,
+      };
+    },
+    async executeMultiple(sql: string): Promise<void> {
+      await raw.executeMultiple(sql);
+    },
+    close(): void {
+      raw.close();
+    },
+  };
+}
+
+async function getOrCreateDb(): Promise<{ db: DbClient; mode: 'postgres' | 'libsql' }> {
+  const cfg = getDatabaseConfig();
+  _backendLabel = cfg.backendLabel;
+  if (!_client) {
+    _client =
+      cfg.mode === 'postgres' ? createPgAdapter(cfg.url) : await createLibsqlAdapter(cfg.url, cfg.authToken);
+  }
+  return { db: _client, mode: cfg.mode };
 }
 
 export async function resetDbForTests(): Promise<void> {
@@ -21,10 +169,105 @@ export async function resetDbForTests(): Promise<void> {
   _initPromise = null;
 }
 
-async function initSchemaAndSeed(): Promise<void> {
-  const db = getDb();
+async function initPostgresSchema(db: DbClient): Promise<void> {
+  await db.executeMultiple(`
+    CREATE TABLE IF NOT EXISTS users (
+      id INTEGER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+      username TEXT UNIQUE NOT NULL,
+      password_hash TEXT,
+      total_xp INTEGER NOT NULL DEFAULT 0,
+      current_streak INTEGER NOT NULL DEFAULT 0,
+      best_streak INTEGER NOT NULL DEFAULT 0,
+      chapters_conquered INTEGER NOT NULL DEFAULT 0,
+      books_completed INTEGER NOT NULL DEFAULT 0,
+      preferred_language TEXT NOT NULL DEFAULT 'en-IN',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
 
-  // Check for legacy users table missing chapters_conquered or password_hash
+    CREATE TABLE IF NOT EXISTS book_worlds (
+      id INTEGER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+      title TEXT NOT NULL,
+      author TEXT NOT NULL DEFAULT 'Unknown Author',
+      description TEXT NOT NULL DEFAULT '',
+      source_type TEXT NOT NULL DEFAULT 'seeded',
+      source_filename TEXT,
+      extracted_text TEXT NOT NULL DEFAULT '',
+      accent_hex TEXT NOT NULL DEFAULT '#EA580C',
+      total_chapters INTEGER NOT NULL DEFAULT 4,
+      chapter_outline_json TEXT NOT NULL DEFAULT '[]',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS chapter_islands (
+      id INTEGER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+      world_id INTEGER NOT NULL REFERENCES book_worlds(id) ON DELETE CASCADE,
+      chapter_number INTEGER NOT NULL,
+      title TEXT NOT NULL,
+      world_theme_json TEXT NOT NULL,
+      knowledge_shards_json TEXT NOT NULL,
+      task_gate_json TEXT NOT NULL,
+      boss_json TEXT NOT NULL,
+      xp_reward INTEGER NOT NULL DEFAULT 150,
+      UNIQUE(world_id, chapter_number)
+    );
+
+    CREATE TABLE IF NOT EXISTS user_chapter_progress (
+      id INTEGER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      world_id INTEGER NOT NULL REFERENCES book_worlds(id) ON DELETE CASCADE,
+      chapter_id INTEGER NOT NULL REFERENCES chapter_islands(id) ON DELETE CASCADE,
+      shards_collected_json TEXT NOT NULL DEFAULT '[]',
+      task_completed INTEGER NOT NULL DEFAULT 0,
+      boss_hp INTEGER NOT NULL DEFAULT 100,
+      best_verdict TEXT NOT NULL DEFAULT 'Not Started',
+      best_confidence DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+      attempts_count INTEGER NOT NULL DEFAULT 0,
+      completed INTEGER NOT NULL DEFAULT 0,
+      xp_earned INTEGER NOT NULL DEFAULT 0,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE(user_id, chapter_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS attempts (
+      id INTEGER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      chapter_id INTEGER NOT NULL REFERENCES chapter_islands(id) ON DELETE CASCADE,
+      language_code TEXT NOT NULL DEFAULT 'en-IN',
+      transcript TEXT NOT NULL,
+      verdict TEXT NOT NULL,
+      confidence DOUBLE PRECISION NOT NULL,
+      probabilities_json TEXT NOT NULL DEFAULT '{}',
+      boss_damage INTEGER NOT NULL DEFAULT 0,
+      hint_text TEXT,
+      xp_awarded INTEGER NOT NULL DEFAULT 0,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS translation_cache (
+      id INTEGER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+      cache_key TEXT UNIQUE NOT NULL,
+      source_language_code TEXT NOT NULL DEFAULT 'en-IN',
+      target_language_code TEXT NOT NULL,
+      translated_text TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS audio_cache (
+      id INTEGER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+      cache_key TEXT UNIQUE NOT NULL,
+      language_code TEXT NOT NULL,
+      speaker TEXT NOT NULL,
+      audio_base64 TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash TEXT;
+    ALTER TABLE book_worlds ADD COLUMN IF NOT EXISTS chapter_outline_json TEXT NOT NULL DEFAULT '[]';
+  `);
+}
+
+async function initSqliteSchema(db: DbClient): Promise<void> {
   const existingUsers = await db.execute(
     "SELECT name FROM sqlite_master WHERE type='table' AND name='users'",
   );
@@ -149,10 +392,25 @@ async function initSchemaAndSeed(): Promise<void> {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
   `);
+}
+
+async function initSchemaAndSeed(): Promise<void> {
+  const { db, mode } = await getOrCreateDb();
+  if (mode === 'postgres') {
+    await initPostgresSchema(db);
+  } else {
+    await initSqliteSchema(db);
+  }
 
   const worldCheck = await db.execute('SELECT id FROM book_worlds LIMIT 1');
   if (worldCheck.rows.length === 0) {
     for (const spec of SEED_WORLDS) {
+      const existing = await db.execute({
+        sql: 'SELECT id FROM book_worlds WHERE LOWER(title) = LOWER(?) LIMIT 1',
+        args: [spec.title],
+      });
+      if (existing.rows.length > 0) continue;
+
       const outline = spec.chapters.map((c) => ({
         chapter_number: c.chapter_number,
         title: c.title,
@@ -175,7 +433,7 @@ async function initSchemaAndSeed(): Promise<void> {
       const worldId = Number(res.lastInsertRowid);
       for (const ch of spec.chapters) {
         await db.execute({
-          sql: `INSERT INTO chapter_islands (world_id, chapter_number, title, world_theme_json, knowledge_shards_json, task_gate_json, boss_json, xp_reward)
+          sql: `INSERT OR IGNORE INTO chapter_islands (world_id, chapter_number, title, world_theme_json, knowledge_shards_json, task_gate_json, boss_json, xp_reward)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
           args: [
             worldId,
@@ -196,7 +454,7 @@ async function initSchemaAndSeed(): Promise<void> {
   if (userCheck.rows.length === 0) {
     for (const p of SEED_PLAYERS) {
       await db.execute({
-        sql: `INSERT INTO users (username, total_xp, current_streak, best_streak, chapters_conquered, books_completed, preferred_language)
+        sql: `INSERT OR IGNORE INTO users (username, total_xp, current_streak, best_streak, chapters_conquered, books_completed, preferred_language)
               VALUES (?, ?, ?, ?, ?, ?, ?)`,
         args: [
           p.username,
@@ -212,7 +470,7 @@ async function initSchemaAndSeed(): Promise<void> {
   }
 }
 
-export async function ensureDbReady(): Promise<Client> {
+export async function ensureDbReady(): Promise<DbClient> {
   if (!_initPromise) {
     _initPromise = initSchemaAndSeed().catch((err) => {
       _initPromise = null;
@@ -220,5 +478,6 @@ export async function ensureDbReady(): Promise<Client> {
     });
   }
   await _initPromise;
-  return getDb();
+  const { db } = await getOrCreateDb();
+  return db;
 }

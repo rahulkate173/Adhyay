@@ -9,6 +9,7 @@ export interface HealthStatus {
   status: string;
   sarvam_configured: boolean;
   database_connected: boolean;
+  database_backend?: string;
   worlds_count: number;
   sarvam_products: string[];
 }

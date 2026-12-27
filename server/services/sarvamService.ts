@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import type { Client } from '@libsql/client';
+import type { DbClient } from '../db.js';
 import { SarvamAI, SarvamAIClient, SarvamAIError } from 'sarvamai';
 import { getSarvamApiKey, isSarvamConfigured, LANGUAGE_MAP } from '../config.js';
 import { renderConceptSvg } from '../seedData.js';
@@ -716,7 +716,7 @@ export async function transcribeAudio(
 export async function synthesizeSpeechCached(
   text: string,
   languageCode: string,
-  db: Client,
+  db: DbClient,
 ): Promise<{ audioBase64: string; cacheHit: boolean }> {
   const langMeta = LANGUAGE_MAP[languageCode] || LANGUAGE_MAP['en-IN'];
   const speaker = langMeta.speaker;
@@ -853,7 +853,7 @@ export async function evaluateBossAttackWithPrism(params: {
 export async function translateTextCached(
   text: string,
   targetLanguageCode: string,
-  db: Client,
+  db: DbClient,
   sourceLanguageCode = 'en-IN',
 ): Promise<string> {
   const cleanText = (text || '').trim();

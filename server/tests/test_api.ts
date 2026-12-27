@@ -7,7 +7,7 @@ if (fs.existsSync(testDbPath)) fs.unlinkSync(testDbPath);
 process.env.TEST_DB_URL = `file:${testDbPath.replace(/\\/g, '/')}`;
 
 const { app } = await import('../app.js');
-const { resetDbForTests } = await import('../db.js');
+const { resetDbForTests, translateSqliteToPg } = await import('../db.js');
 const { cleanGutenbergText } = await import('../services/bookSourceService.js');
 const { normalizeAudioMime, splitBookIntoIndexAndChapters } = await import('../services/sarvamService.js');
 
@@ -22,6 +22,7 @@ try {
   const health = await reqJson('/api/health');
   assert.equal(health.status, 200);
   assert.equal(health.data.worlds_count, 2);
+  assert.equal(health.data.database_backend, 'sqlite-test');
   assert.equal(health.data.sarvam_products.length, 7);
 
   const langs = await reqJson('/api/languages');
@@ -133,6 +134,20 @@ try {
   assert.ok(slices.index_text.includes('Table of Contents'));
   assert.ok(Object.keys(slices.chapters_map).length >= 2);
   assert.ok(slices.chapters_map['1'].includes('Variables store names'));
+
+  // Verify SQLite -> Supabase PostgreSQL SQL translation
+  assert.equal(
+    translateSqliteToPg("UPDATE users SET updated_at = datetime('now'), x = ? WHERE username = 'what?' AND id = ?"),
+    "UPDATE users SET updated_at = CURRENT_TIMESTAMP, x = $1 WHERE username = 'what?' AND id = $2",
+  );
+  assert.equal(
+    translateSqliteToPg('INSERT INTO users (username, password_hash) VALUES (?, ?)'),
+    'INSERT INTO users (username, password_hash) VALUES ($1, $2) RETURNING id',
+  );
+  assert.equal(
+    translateSqliteToPg('INSERT OR IGNORE INTO audio_cache (cache_key, audio_base64) VALUES (?, ?)'),
+    'INSERT INTO audio_cache (cache_key, audio_base64) VALUES ($1, $2) ON CONFLICT DO NOTHING',
+  );
 
   // 6. Leaderboard
   const lb = await reqJson('/api/leaderboard');
