@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Flame, Globe2, Home, Lock, LogOut, Sparkles, Trophy, UserCheck, Zap } from 'lucide-react';
+import { Flame, Globe2, Home, LayoutGrid, Lock, LogOut, Sparkles, Trophy, UserCheck, Zap } from 'lucide-react';
 import type { HealthStatus, LanguageOption, UserProfile, WorldDetail } from '../types';
 
 interface TopHudBarProps {
@@ -7,6 +7,7 @@ interface TopHudBarProps {
   activeChapterIndex: number;
   onSelectChapterIndex: (idx: number) => void;
   onOpenWorldLauncher: () => void;
+  onOpenDashboard: () => void;
   onOpenLeaderboard: () => void;
   onBackHome: () => void;
   onLogout: () => void;
@@ -24,6 +25,7 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
   activeChapterIndex,
   onSelectChapterIndex,
   onOpenWorldLauncher,
+  onOpenDashboard,
   onOpenLeaderboard,
   onBackHome,
   onLogout,
@@ -44,11 +46,12 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
         <div className="flex items-center gap-2.5">
           <button
             type="button"
-            onClick={onOpenWorldLauncher}
-            className="flex items-center gap-2 rounded-xl border-2 border-black bg-orange-600 px-3 py-1.5 text-white shadow-[2px_2px_0px_0px_#000000] hover:bg-orange-700 transition"
+            onClick={onOpenDashboard}
+            className="flex items-center gap-1.5 rounded-xl border-2 border-black bg-orange-600 px-3 py-1.5 text-white shadow-[2px_2px_0px_0px_#000000] hover:bg-orange-700 transition"
+            title="Return to Learner Dashboard & Search Books"
           >
-            <Box className="h-4 w-4" />
-            <span className="text-xs font-black tracking-tight">Adhyay</span>
+            <LayoutGrid className="h-4 w-4" />
+            <span className="text-xs font-black tracking-tight">Dashboard</span>
           </button>
 
           {world && (

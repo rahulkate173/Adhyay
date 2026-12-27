@@ -142,13 +142,33 @@ export interface LeaderboardEntry {
   preferred_language: string;
 }
 
+export interface BookFormats {
+  pdf_url?: string | null;
+  epub_url?: string | null;
+  text_url?: string | null;
+  web_url?: string | null;
+}
+
 export interface LibraryBook {
   id: string;
   title: string;
   author: string;
   cover_url?: string | null;
-  source: 'gutenberg' | 'openlibrary' | 'curated' | string;
+  source: string;
   has_full_text: boolean;
+  downloadable?: boolean;
   text_url?: string | null;
+  pdf_url?: string | null;
+  epub_url?: string | null;
+  formats?: BookFormats;
   subjects: string[];
+  isbn?: string | null;
+  doi?: string | null;
+  publication_year?: number | null;
+  publisher?: string | null;
+  description?: string | null;
+  language?: string;
+  license?: string;
+  commercial_use_allowed?: boolean | null;
+  attribution?: string;
 }

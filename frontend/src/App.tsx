@@ -3,6 +3,7 @@ import { AlertTriangle, Loader2, RefreshCw, Sparkles } from 'lucide-react';
 import { api } from './api';
 import { AuthPage } from './components/AuthPage';
 import { CombatHud } from './components/CombatHud';
+import { DashboardPage } from './components/DashboardPage';
 import { GranthVerse3DCanvas } from './components/GranthVerse3DCanvas';
 import { IslandGuideHud } from './components/IslandGuideHud';
 import { LandingPage } from './components/LandingPage';
@@ -36,11 +37,11 @@ const FALLBACK_LANGUAGES: LanguageOption[] = [
   { code: 'od-IN', name: 'Odia', native_name: 'ଓଡ଼ିଆ', speaker: 'ritu' },
 ];
 
-type ScreenMode = 'landing' | 'auth' | 'play';
+type ScreenMode = 'landing' | 'auth' | 'dashboard' | 'play';
 
 export function App() {
   const savedAuthName = localStorage.getItem('adhyay_auth_user');
-  const [screen, setScreen] = useState<ScreenMode>(savedAuthName ? 'play' : 'landing');
+  const [screen, setScreen] = useState<ScreenMode>(savedAuthName ? 'dashboard' : 'landing');
   const [authTab, setAuthTab] = useState<'login' | 'register'>('login');
 
   const [health, setHealth] = useState<HealthStatus | null>(null);
@@ -158,15 +159,12 @@ export function App() {
 
       const authName = localStorage.getItem('adhyay_auth_user');
       const lang = localStorage.getItem('adhyay_lang') || 'en-IN';
-      const worldList = await refreshWorlds(authName || undefined);
+      await refreshWorlds(authName || undefined);
       await refreshLeaderboard();
 
       if (authName) {
         const sessionUser = await api.upsertUserSession(authName, lang);
         setUser(sessionUser);
-        if (worldList.length > 0) {
-          await loadWorld(worldList[0].id, sessionUser.username, lang);
-        }
       }
     } catch (err: unknown) {
       setBootError(
@@ -188,13 +186,12 @@ export function App() {
       localStorage.setItem('adhyay_auth_user', authedUser.username);
       setUser(authedUser);
       setSelectedLanguage(authedUser.preferred_language || selectedLanguage);
-      setScreen('play');
-      const worldList = await refreshWorlds(authedUser.username);
-      const chosenId = targetWorldId || worldList[0]?.id;
-      if (chosenId) {
-        await loadWorld(chosenId, authedUser.username, authedUser.preferred_language || selectedLanguage);
+      await refreshWorlds(authedUser.username);
+      if (targetWorldId) {
+        setScreen('play');
+        await loadWorld(targetWorldId, authedUser.username, authedUser.preferred_language || selectedLanguage);
       } else {
-        setShowLauncher(true);
+        setScreen('dashboard');
       }
     } catch (err: unknown) {
       setBootError(err instanceof Error ? err.message : 'Failed to load user 3D worlds.');
@@ -328,6 +325,10 @@ export function App() {
       author: book.author,
       source: book.source,
       text_url: book.text_url,
+      pdf_url: book.pdf_url,
+      attribution: book.attribution,
+      license: book.license,
+      description: book.description,
       subjects: book.subjects,
       language_code: selectedLanguage,
       username: sessionUser.username,
@@ -402,6 +403,25 @@ export function App() {
         />
       )}
 
+      {screen === 'dashboard' && (
+        <DashboardPage
+          user={user}
+          worlds={worlds}
+          languages={languages}
+          selectedLanguage={selectedLanguage}
+          onLanguageChange={handleLanguageChange}
+          onResumeWorld={(worldId) => void enterWorldAsUser(user, worldId)}
+          onCreateWorld={handleCreateWorld}
+          onImportFromLibrary={handleImportFromLibrary}
+          onOpenLeaderboard={() => {
+            setShowLeaderboard(true);
+            void refreshLeaderboard();
+          }}
+          onBackLanding={() => setScreen('landing')}
+          onLogout={handleLogout}
+        />
+      )}
+
       {screen === 'play' && (
         <div className="relative h-screen w-screen overflow-hidden bg-zinc-50 text-black">
           <TopHudBar
@@ -411,6 +431,10 @@ export function App() {
             onOpenWorldLauncher={() => {
               setLauncherTab('ready');
               setShowLauncher(true);
+            }}
+            onOpenDashboard={() => {
+              void refreshWorlds(user.username);
+              setScreen('dashboard');
             }}
             onOpenLeaderboard={() => {
               setShowLeaderboard(true);

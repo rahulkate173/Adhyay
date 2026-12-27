@@ -8,7 +8,7 @@ process.env.TEST_DB_URL = `file:${testDbPath.replace(/\\/g, '/')}`;
 
 const { app } = await import('../app.js');
 const { resetDbForTests, translateSqliteToPg } = await import('../db.js');
-const { cleanGutenbergText } = await import('../services/bookSourceService.js');
+const { cleanGutenbergText, deduplicateBooks } = await import('../services/bookSourceService.js');
 const { normalizeAudioMime, splitBookIntoIndexAndChapters } = await import('../services/sarvamService.js');
 
 async function reqJson(urlPath: string, init?: RequestInit) {
@@ -101,7 +101,11 @@ try {
   assert.equal(idempotentGen.status, 200);
   assert.equal(idempotentGen.data.chapters.length, 4);
 
-  // 4. Free Library search + cached import
+  // 4. Free Library sources, search + cached import
+  const sourcesRes = await reqJson('/api/library/sources');
+  assert.equal(sourcesRes.status, 200);
+  assert.ok(Array.isArray(sourcesRes.data) && sourcesRes.data.length >= 7);
+
   const curated = await reqJson('/api/library/search');
   assert.equal(curated.status, 200);
   assert.ok(curated.data.length >= 5);
@@ -148,6 +152,59 @@ try {
     translateSqliteToPg('INSERT OR IGNORE INTO audio_cache (cache_key, audio_base64) VALUES (?, ?)'),
     'INSERT INTO audio_cache (cache_key, audio_base64) VALUES ($1, $2) ON CONFLICT DO NOTHING',
   );
+
+  const deduped = deduplicateBooks([
+    {
+      id: 'ol:1',
+      title: 'Meditations',
+      author: 'Marcus Aurelius',
+      cover_url: null,
+      source: 'openlibrary',
+      has_full_text: false,
+      downloadable: false,
+      text_url: null,
+      pdf_url: null,
+      epub_url: null,
+      formats: {},
+      subjects: ['Philosophy'],
+      isbn: '9780140449334',
+      doi: null,
+      publication_year: null,
+      publisher: null,
+      description: null,
+      language: 'en',
+      license: 'Metadata Only',
+      commercial_use_allowed: null,
+      attribution: 'Open Library',
+    },
+    {
+      id: 'pg:2680',
+      title: 'Meditations',
+      author: 'Marcus Aurelius',
+      cover_url: 'https://example.com/cover.jpg',
+      source: 'gutenberg',
+      has_full_text: true,
+      downloadable: true,
+      text_url: 'https://www.gutenberg.org/cache/epub/2680/pg2680.txt',
+      pdf_url: null,
+      epub_url: null,
+      formats: { text_url: 'https://www.gutenberg.org/cache/epub/2680/pg2680.txt' },
+      subjects: ['Stoicism'],
+      isbn: '9780140449334',
+      doi: null,
+      publication_year: null,
+      publisher: null,
+      description: null,
+      language: 'en',
+      license: 'Public Domain',
+      commercial_use_allowed: true,
+      attribution: 'Project Gutenberg #2680',
+    },
+  ]);
+  assert.equal(deduped.length, 1);
+  assert.equal(deduped[0].source, 'gutenberg');
+  assert.equal(deduped[0].has_full_text, true);
+  assert.ok(deduped[0].subjects.includes('Philosophy') && deduped[0].subjects.includes('Stoicism'));
 
   // 6. Leaderboard
   const lb = await reqJson('/api/leaderboard');

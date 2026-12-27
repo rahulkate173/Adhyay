@@ -178,8 +178,8 @@ export const api = {
     return requestJson<LeaderboardEntry[]>('/api/leaderboard');
   },
 
-  searchFreeBooks(query: string, source: 'all' | 'gutenberg' | 'openlibrary' = 'all'): Promise<LibraryBook[]> {
-    const params = new URLSearchParams({ q: query, source });
+  searchFreeBooks(query: string, source = 'all', page = 1): Promise<LibraryBook[]> {
+    const params = new URLSearchParams({ q: query, source, page: String(page) });
     return requestJson<LibraryBook[]>(`/api/library/search?${params.toString()}`);
   },
 
@@ -188,6 +188,10 @@ export const api = {
     author: string;
     source: string;
     text_url?: string | null;
+    pdf_url?: string | null;
+    attribution?: string;
+    license?: string;
+    description?: string | null;
     subjects?: string[];
     language_code: string;
     username?: string;

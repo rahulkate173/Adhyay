@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { isSarvamConfigured, LANGUAGE_MAP, SUPPORTED_LANGUAGES } from './config.js';
 import { type DbClient, type DbRow, ensureDbReady, getDatabaseBackendLabel } from './db.js';
-import { fetchGutenbergText, searchFreeBooks } from './services/bookSourceService.js';
+import { fetchGutenbergText, fetchPermittedPdfBytes, searchFreeBooks, SOURCE_CAPABILITIES } from './services/bookSourceService.js';
 import {
   type ChapterOutlineItem,
   type DomainMode,
@@ -694,10 +694,15 @@ app.post('/worlds/create', async (c) => {
   return c.json(await getWorldDetailResponse(db, worldRow));
 });
 
+app.get('/library/sources', (c) => {
+  return c.json(SOURCE_CAPABILITIES);
+});
+
 app.get('/library/search', async (c) => {
   const q = c.req.query('q') || '';
   const source = c.req.query('source') || 'all';
-  const items = await searchFreeBooks(q, source);
+  const page = Number(c.req.query('page') || 1);
+  const items = await searchFreeBooks(q, source, page);
   return c.json(items);
 });
 
@@ -708,6 +713,10 @@ app.post('/worlds/from-library', async (c) => {
     author?: string;
     source?: string;
     text_url?: string | null;
+    pdf_url?: string | null;
+    attribution?: string;
+    license?: string;
+    description?: string | null;
     subjects?: string[];
     language_code?: string;
     username?: string;
@@ -717,7 +726,7 @@ app.post('/worlds/from-library', async (c) => {
   if (!cleanTitle) return c.json({ detail: 'Book title is required.' }, 400);
   const validLang = validateLanguage(body.language_code);
 
-  // SQLite Cache Check by title
+  // DB Cache Check by title
   const cachedRes = await db.execute({
     sql: 'SELECT * FROM book_worlds WHERE LOWER(title) = LOWER(?) LIMIT 1',
     args: [cleanTitle],
@@ -734,10 +743,20 @@ app.post('/worlds/from-library', async (c) => {
       extractedText = null;
     }
   }
+  if (!extractedText && body.pdf_url && ['doab', 'oapen', 'internetarchive', 'openalex'].includes((body.source || '').toLowerCase())) {
+    try {
+      const pdfBytes = await fetchPermittedPdfBytes(body.pdf_url);
+      extractedText = await extractPdfText(pdfBytes, `${cleanTitle.slice(0, 40)}.pdf`);
+    } catch {
+      extractedText = null;
+    }
+  }
   if (!extractedText) {
     const subjectsStr =
       Array.isArray(body.subjects) && body.subjects.length > 0 ? body.subjects.join(', ') : 'General Knowledge';
-    extractedText = `Book Title: ${cleanTitle}\nAuthor: ${body.author || 'Unknown'}\nSubjects: ${subjectsStr}`;
+    const descLine = body.description ? `\nSummary: ${body.description}` : '';
+    const licLine = body.license ? `\nLicense: ${body.license}` : '';
+    extractedText = `Book Title: ${cleanTitle}\nAuthor: ${body.author || 'Unknown'}\nSubjects: ${subjectsStr}${descLine}${licLine}`;
   }
 
   const slices = splitBookIntoIndexAndChapters(extractedText);
@@ -750,6 +769,9 @@ app.post('/worlds/from-library', async (c) => {
   const accent = blueprint.chapter_1.world_theme.accent_hex || '#EA580C';
   const storedPayload = JSON.stringify({
     domain_mode: blueprint.domain_mode,
+    source: body.source || 'library',
+    attribution: body.attribution || body.author || 'Open Access',
+    license: body.license || 'Open Access / Public Domain',
     index_text: slices.index_text,
     chapters_map: slices.chapters_map,
   });
