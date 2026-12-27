@@ -71,9 +71,34 @@ export function translateSqliteToPg(rawSql: string): string {
 }
 
 function normalizePgUrl(rawUrl: string): { connectionString: string; ssl: false | { rejectUnauthorized: false } } {
-  const isLocal = /localhost|127\.0\.0\.1/i.test(rawUrl);
+  let cleaned = rawUrl.trim();
+  // Strip accidental copied prefixes like DIRECT_URL="..." or DATABASE_URL="..."
+  cleaned = cleaned.replace(/^[A-Z0-9_]+\s*=\s*/i, '').trim();
+  if ((cleaned.startsWith('"') && cleaned.endsWith('"')) || (cleaned.startsWith("'") && cleaned.endsWith("'"))) {
+    cleaned = cleaned.slice(1, -1).trim();
+  }
+
+  // Handle unencoded '@' inside password (e.g. postgresql://user:pass@123@host:5432/postgres)
+  const schemeMatch = cleaned.match(/^(postgres(?:ql)?:\/\/)(.+)$/i);
+  if (schemeMatch) {
+    const scheme = schemeMatch[1];
+    const rest = schemeMatch[2];
+    const lastAt = rest.lastIndexOf('@');
+    if (lastAt !== -1) {
+      const creds = rest.slice(0, lastAt);
+      const hostAndPath = rest.slice(lastAt + 1);
+      const colonIdx = creds.indexOf(':');
+      if (colonIdx !== -1) {
+        const userPart = creds.slice(0, colonIdx);
+        const passPart = creds.slice(colonIdx + 1).replace(/@/g, '%40');
+        cleaned = `${scheme}${userPart}:${passPart}@${hostAndPath}`;
+      }
+    }
+  }
+
+  const isLocal = /localhost|127\.0\.0\.1/i.test(cleaned);
   try {
-    const u = new URL(rawUrl);
+    const u = new URL(cleaned);
     u.searchParams.delete('sslmode');
     return {
       connectionString: u.toString(),
@@ -81,7 +106,7 @@ function normalizePgUrl(rawUrl: string): { connectionString: string; ssl: false 
     };
   } catch {
     return {
-      connectionString: rawUrl,
+      connectionString: cleaned,
       ssl: isLocal ? false : { rejectUnauthorized: false },
     };
   }
