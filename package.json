@@ -1,0 +1,28 @@
+{
+  "name": "adhyay",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev:api": "tsx watch server/dev.ts",
+    "dev:web": "npm --prefix frontend run dev",
+    "dev": "tsx server/dev-all.ts",
+    "build:api": "tsc -p tsconfig.server.json --noEmit",
+    "build:web": "npm --prefix frontend install && npm --prefix frontend run build",
+    "build": "npm run build:api && npm --prefix frontend run build",
+    "test:api": "tsx server/tests/test_api.ts",
+    "test:sarvam": "tsx server/test_sarvam.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.13.7",
+    "@libsql/client": "^0.18.0",
+    "dotenv": "^16.4.7",
+    "hono": "^4.7.5",
+    "sarvamai": "^1.1.25"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}
