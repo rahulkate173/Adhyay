@@ -22,7 +22,7 @@ import type {
   WorldDetail,
   WorldSummary,
 } from './types';
-import { stopCurrentAudio } from './utils/audio';
+import { playSfx, stopCurrentAudio } from './utils/audio';
 
 const FALLBACK_LANGUAGES: LanguageOption[] = [
   { code: 'en-IN', name: 'English (India)', native_name: 'English', speaker: 'aparna_en_edtech' },
@@ -206,6 +206,7 @@ export function App() {
     const list = await refreshWorlds(sessionUser.username);
     syncWorldsFromBackend(list, created);
     spawnBookOnGrid(created);
+    playSfx('build');
     setScreen('village');
   };
 
@@ -227,6 +228,7 @@ export function App() {
     const list = await refreshWorlds(sessionUser.username);
     syncWorldsFromBackend(list, created);
     spawnBookOnGrid(created);
+    playSfx('build');
     setScreen('village');
   };
 
@@ -235,6 +237,7 @@ export function App() {
     const detail = await api.getWorldDetail(worldId, sessionUser.username);
     syncWorldsFromBackend(worlds, detail);
     spawnBookOnGrid(detail);
+    playSfx('build');
     setScreen('village');
   };
 

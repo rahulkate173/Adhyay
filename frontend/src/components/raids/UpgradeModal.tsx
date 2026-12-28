@@ -3,7 +3,7 @@ import { ArrowUpCircle, CheckCircle2, Hammer, Loader2, Lock, Mic, Send, Sparkles
 import { api } from '../../api';
 import { useVillageStore } from '../../store/useVillageStore';
 import type { UserProfile, WorldDetail } from '../../types';
-import { getBestRecorderMimeType, playBase64Audio } from '../../utils/audio';
+import { getBestRecorderMimeType, playBase64Audio, playSfx } from '../../utils/audio';
 
 interface UpgradeModalProps {
   username: string;
@@ -24,6 +24,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
   const selectedId = useVillageStore((s) => s.selectedBuildingId);
   const buildings = useVillageStore((s) => s.buildings);
   const townHallLevel = useVillageStore((s) => s.townHallLevel);
+  const wallet = useVillageStore((s) => s.wallet);
   const closeModal = useVillageStore((s) => s.closeModal);
   const upgradeBuilding = useVillageStore((s) => s.upgradeBuilding);
   const canUpgradeTownHall = useVillageStore((s) => s.canUpgradeTownHall);
@@ -42,6 +43,9 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
   const isLocked = building.level === 0;
   const thEligibility = isTownHall ? canUpgradeTownHall() : { eligible: true };
   const chapterId = building.backendChapterId || fallbackChapterId;
+  const costGold = isTownHall ? townHallLevel * 120 : isLocked ? 80 : building.level === 1 ? 90 : 140;
+  const costElixir = isTownHall ? townHallLevel * 60 : isLocked ? 40 : building.level === 1 ? 45 : 75;
+  const canAfford = wallet.goldXP >= costGold && wallet.elixirRecall >= costElixir;
 
   const handleTownHallUpgrade = async () => {
     setError(null);
@@ -52,6 +56,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
         setError(res.reason || 'Town Hall prerequisites not met yet.');
         return;
       }
+      playSfx('level_up');
       const nextChapterNum = townHallLevel + 1;
       if (building.backendWorldId) {
         try {
@@ -77,7 +82,10 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
     if (verdict === 'Mastered' || verdict === 'Partial') {
       const res = upgradeBuilding(building.id);
       if (res.ok) {
-        setStatusMsg(`Upgrade Complete (${verdict})! ${building.name} leveled up (+75 Gold XP, +30 Elixir)!`);
+        playSfx('level_up');
+        setStatusMsg(`Upgrade Complete (${verdict})! Spent ${costGold} XP & ${costElixir} Recall -> Lv ${Math.min(3, building.level + 1)} (+1 Gem)!`);
+      } else {
+        setError(res.reason || 'Not enough XP/Recall yet!');
       }
     } else {
       setError(`${verdict}: ${feedbackText}`);
@@ -174,12 +182,12 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
           </button>
         </div>
 
-        {isLocked ? (
+        {isLocked && townHallLevel < building.chapterIndex ? (
           <div className="rounded-2xl border-2 border-black bg-zinc-100 p-4 text-center space-y-2">
             <Lock className="h-7 w-7 text-amber-600 mx-auto" />
-            <p className="text-sm font-black text-black">Locked Under Fog of War</p>
+            <p className="text-sm font-black text-black">Requires Town Hall Lv {building.chapterIndex}</p>
             <p className="text-xs font-semibold text-zinc-600">
-              Clear Chapter {building.chapterIndex - 1} buildings &amp; defeat the Chapter Boss Citadel via ATTACK!, then upgrade your Town Hall.
+              Collect bubbles or win an ATTACK! Voice Raid to hit 250 XP, upgrade Town Hall to Lv 2, then unlock &amp; build this chapter for {costGold} XP + {costElixir} Recall!
             </p>
           </div>
         ) : statusMsg ? (
@@ -200,6 +208,14 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
           <div className="space-y-3">
             <div className="rounded-2xl border-2 border-black bg-amber-50 p-4 space-y-2 text-xs font-bold text-black">
               <p>{building.conceptSummary}</p>
+              <div className="flex flex-wrap gap-2 text-[11px] font-black">
+                <span className={`rounded-full border border-black px-2.5 py-0.5 ${canAfford ? 'bg-emerald-200 text-emerald-950' : 'bg-red-100 text-red-900'}`}>
+                  Cost: {costGold} XP + {costElixir} Recall
+                </span>
+                <span className="rounded-full border border-black bg-sky-100 px-2.5 py-0.5 text-sky-950">
+                  Reward: +5 Gems &amp; Ch {townHallLevel + 1} Unlock
+                </span>
+              </div>
               {!thEligibility.eligible && (
                 <p className="rounded-xl border border-amber-400 bg-white px-3 py-2 text-amber-950 font-extrabold">
                   Requirement: {thEligibility.reason}
@@ -232,7 +248,14 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
         ) : (
           <div className="space-y-3">
             <div className="rounded-2xl border-2 border-black bg-zinc-50 p-4 space-y-1.5">
-              <span className="text-[10px] font-black uppercase text-orange-600">Guided Upgrade Concept Check</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-black uppercase text-orange-600">
+                  {isLocked ? 'Unlock & Construct Chapter Spire' : 'Guided Upgrade Concept Check'}
+                </span>
+                <span className={`rounded-full border border-black px-2 py-0.5 text-[10px] font-black ${canAfford ? 'bg-emerald-200 text-emerald-950' : 'bg-red-100 text-red-900'}`}>
+                  Cost: {costGold} XP + {costElixir} Recall
+                </span>
+              </div>
               <p className="text-sm font-black text-black">{building.promptQuestion}</p>
             </div>
 

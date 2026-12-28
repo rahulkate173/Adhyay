@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Html } from '@react-three/drei';
 import { Coins, Sparkles } from 'lucide-react';
+import { playSfx } from '../../utils/audio';
 
 interface CollectBubbleProps {
   buildingId: string;
@@ -17,29 +18,43 @@ export const CollectBubble: React.FC<CollectBubbleProps> = ({
   variant,
   onCollect,
 }) => {
+  const [popping, setPopping] = useState(false);
   const isGold = variant === 'GOLD';
+
+  const handleTap = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    playSfx('collect');
+    setPopping(true);
+    window.setTimeout(() => {
+      setPopping(false);
+      onCollect(buildingId);
+    }, 160);
+  };
 
   return (
     <Html position={[0, heightOffset, 0]} center zIndexRange={[10, 0]}>
       <button
         type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          onCollect(buildingId);
-        }}
-        className={`group flex items-center gap-1 rounded-full border-2 border-black px-2.5 py-1 text-[11px] font-black shadow-[0_4px_0_#000000] transition-transform hover:scale-110 active:translate-y-0.5 animate-bounce ${
-          isGold
-            ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-black'
-            : 'bg-gradient-to-b from-fuchsia-400 to-purple-600 text-white'
+        onClick={handleTap}
+        className={`relative flex flex-col items-center transition-transform duration-150 ${
+          popping ? 'scale-125 opacity-70' : 'hover:scale-110 active:translate-y-0.5 animate-bounce'
         }`}
         title="Tap for 15s voice recall & collect resources!"
       >
-        {isGold ? (
-          <Coins className="h-3.5 w-3.5 shrink-0 text-amber-900" />
-        ) : (
-          <Sparkles className="h-3.5 w-3.5 shrink-0 text-fuchsia-100" />
-        )}
-        <span>+{amount}</span>
+        <div
+          className={`flex items-center gap-1 rounded-xl border-[2.5px] border-black bg-gradient-to-b from-white via-amber-50 to-amber-100 px-2.5 py-1 shadow-[0_3px_0_#090d16]`}
+        >
+          <span
+            className={`flex h-4 w-4 items-center justify-center rounded-full border border-black ${
+              isGold ? 'bg-amber-400 text-amber-950' : 'bg-fuchsia-500 text-white'
+            }`}
+          >
+            {isGold ? <Coins className="h-2.5 w-2.5" /> : <Sparkles className="h-2.5 w-2.5" />}
+          </span>
+          <span className="coc-text-sm text-[11px]">+{amount}</span>
+        </div>
+        {/* Speech Bubble Pointer */}
+        <div className="h-2 w-2 -mt-1 rotate-45 border-r-[2.5px] border-b-[2.5px] border-black bg-amber-100" />
       </button>
     </Html>
   );

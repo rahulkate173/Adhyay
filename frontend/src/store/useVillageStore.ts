@@ -321,7 +321,7 @@ export const useVillageStore = create<VillageState>()(
       },
       books: SEED_BOOKS,
       buildings: SEED_BUILDINGS,
-      selectedBuildingId: 'tp-ch1-fort',
+      selectedBuildingId: null,
       activeModal: 'NONE',
       shopTab: 'BUILDER',
       activeRaid: null,
@@ -406,6 +406,8 @@ export const useVillageStore = create<VillageState>()(
         set((state) => {
           const nextReview = new Date(Date.now() + 12 * 3600_000).toISOString();
           const now = Date.now();
+          const nextGold = state.wallet.goldXP + goldEarned;
+          const hitThMilestone = state.townHallLevel === 1 && state.wallet.goldXP < 250 && nextGold >= 250;
           const particles: FlyingLootParticle[] = [
             { id: `loot-g-${now}`, kind: 'GOLD', amount: goldEarned, createdAt: now },
             { id: `loot-e-${now}`, kind: 'ELIXIR', amount: elixirEarned, createdAt: now },
@@ -417,35 +419,29 @@ export const useVillageStore = create<VillageState>()(
                     ...b,
                     pendingCollectAmount: 0,
                     nextReviewAt: nextReview,
+                    underAttack: false,
                   }
                 : b,
             ),
             wallet: {
               ...state.wallet,
-              goldXP: state.wallet.goldXP + goldEarned,
+              goldXP: nextGold,
               elixirRecall: state.wallet.elixirRecall + elixirEarned,
             },
             lootParticles: [...state.lootParticles.slice(-6), ...particles],
+            townHallUpgradeBanner: hitThMilestone
+              ? '250+ XP Reached! Click Town Hall -> Upgrade TH to Lv 2!'
+              : state.townHallUpgradeBanner,
           };
         }),
 
       canUpgradeTownHall: () => {
-        const { buildings, townHallLevel } = get();
-        const tierBuildings = buildings.filter(
-          (b) => b.type !== 'TOWN_HALL' && b.chapterIndex === townHallLevel && b.level > 0,
-        );
-        const boss = tierBuildings.find((b) => b.type === 'BOSS_CITADEL');
-        const unready = tierBuildings.filter((b) => b.type !== 'BOSS_CITADEL' && b.level < townHallLevel + 1);
-        if (boss && boss.starsEarned < 1) {
+        const { wallet, townHallLevel } = get();
+        const xpNeeded = townHallLevel * 250;
+        if (wallet.goldXP < xpNeeded) {
           return {
             eligible: false,
-            reason: `Defeat ${boss.name} (earn at least 1★ in ATTACK!) before upgrading Town Hall.`,
-          };
-        }
-        if (unready.length > 0) {
-          return {
-            eligible: false,
-            reason: `Upgrade ${unready[0].name} to Lv ${townHallLevel + 1} first.`,
+            reason: `Reach ${xpNeeded} XP (${xpNeeded - wallet.goldXP} XP more via Collect bubbles or ATTACK! Voice Raid).`,
           };
         }
         return { eligible: true };
@@ -456,10 +452,20 @@ export const useVillageStore = create<VillageState>()(
         const target = state.buildings.find((b) => b.id === buildingId);
         if (!target) return { ok: false, reason: 'Building not found.' };
 
+        const now = Date.now();
+
         if (target.type === 'TOWN_HALL') {
           const check = state.canUpgradeTownHall();
           if (!check.eligible) {
             return { ok: false, reason: check.reason };
+          }
+          const thCostGold = state.townHallLevel * 120;
+          const thCostElixir = state.townHallLevel * 60;
+          if (state.wallet.goldXP < thCostGold || state.wallet.elixirRecall < thCostElixir) {
+            return {
+              ok: false,
+              reason: `Requires ${thCostGold} XP & ${thCostElixir} Recall to upgrade Town Hall!`,
+            };
           }
           const nextTh = Math.min(3, state.townHallLevel + 1);
           set({
@@ -471,6 +477,7 @@ export const useVillageStore = create<VillageState>()(
                   level: nextTh,
                   starsEarned: nextTh >= 3 ? 3 : (Math.max(b.starsEarned, nextTh - 1) as 0 | 1 | 2 | 3),
                   chapterTitle: `Mastery Core · Tier ${nextTh}`,
+                  constructingUntil: now + 2000,
                 };
               }
               if (b.chapterIndex <= nextTh && b.level === 0) {
@@ -479,46 +486,67 @@ export const useVillageStore = create<VillageState>()(
                   level: 1,
                   name: b.name.replace('Ruins', 'Fort'),
                   chapterTitle: b.chapterTitle.replace(' (Locked)', ''),
-                  pendingCollectAmount: 50,
-                  nextReviewAt: new Date(Date.now() - 10_000).toISOString(),
+                  pendingCollectAmount: 65,
+                  nextReviewAt: new Date(now - 10_000).toISOString(),
+                  constructingUntil: now + 2000,
                 };
               }
               return b;
             }),
             wallet: {
               ...state.wallet,
-              goldXP: state.wallet.goldXP + 100,
-              gemsMastery: state.wallet.gemsMastery + 3,
+              goldXP: Math.max(0, state.wallet.goldXP - thCostGold),
+              elixirRecall: Math.max(0, state.wallet.elixirRecall - thCostElixir),
+              gemsMastery: state.wallet.gemsMastery + 5,
             },
-            townHallUpgradeBanner: `Town Hall Upgraded to Tier ${nextTh}! Chapter ${nextTh} Buildings Unlocked!`,
+            townHallUpgradeBanner: `Town Hall Upgraded to Lv ${nextTh}! +5 Gems & Chapter ${nextTh} Unlocked!`,
           });
           return { ok: true, triggersTownHallNextChapter: true };
         }
 
         if (target.level === 0) {
-          return { ok: false, reason: 'Locked under Fog of War. Beat the previous Boss & upgrade Town Hall first!' };
+          if (state.townHallLevel < target.chapterIndex) {
+            return {
+              ok: false,
+              reason: `Upgrade Town Hall to Lv ${target.chapterIndex} first (reach ${target.chapterIndex * 250 - 250 + 250} XP)!`,
+            };
+          }
         }
+
+        const costGold = target.level === 0 ? 80 : target.level === 1 ? 90 : 140;
+        const costElixir = target.level === 0 ? 40 : target.level === 1 ? 45 : 75;
+        if (state.wallet.goldXP < costGold || state.wallet.elixirRecall < costElixir) {
+          return {
+            ok: false,
+            reason: `Need ${costGold} XP & ${costElixir} Recall! Collect bubbles or win a Voice Raid.`,
+          };
+        }
+
         const nextLevel = Math.min(3, target.level + 1);
-        const now = Date.now();
         set({
           buildings: state.buildings.map((b) =>
             b.id === buildingId
               ? {
                   ...b,
                   level: nextLevel,
+                  name: b.name.replace('Ruins', 'Fort'),
+                  chapterTitle: b.chapterTitle.replace(' (Locked)', ''),
                   starsEarned: Math.max(b.starsEarned, Math.min(3, nextLevel)) as 0 | 1 | 2 | 3,
                   nextReviewAt: new Date(now + 8 * 3600_000).toISOString(),
+                  constructingUntil: now + 2000,
+                  underAttack: false,
                 }
               : b,
           ),
           wallet: {
             ...state.wallet,
-            goldXP: state.wallet.goldXP + 75,
-            elixirRecall: state.wallet.elixirRecall + 30,
+            goldXP: Math.max(0, state.wallet.goldXP - costGold),
+            elixirRecall: Math.max(0, state.wallet.elixirRecall - costElixir),
+            gemsMastery: state.wallet.gemsMastery + 1,
           },
           lootParticles: [
             ...state.lootParticles.slice(-6),
-            { id: `loot-up-${now}`, kind: 'GOLD', amount: 75, createdAt: now },
+            { id: `loot-up-${now}`, kind: 'GEMS', amount: 1, createdAt: now },
           ],
         });
         return { ok: true };
@@ -537,6 +565,12 @@ export const useVillageStore = create<VillageState>()(
         if (!chosen) return null;
         const book = state.books[chosen.bookId];
         const domain: BookDomain = book ? book.domain : inferBookDomain(chosen.bookTitle);
+        const c0 = chosen.concepts[0] || chosen.bookTitle;
+        const c1 = chosen.concepts[1] || chosen.chapterTitle;
+        const q1 = `Stage 1 (1★ Recall): Explain "${c0}" from ${chosen.bookTitle} in your own words.`;
+        const q2 = `Stage 2 (2★ Applied): How does "${c1}" work in practice or affect outcomes?`;
+        const q3 = `Stage 3 (3★ Demon Boss Finale): ${chosen.promptQuestion}`;
+
         const session: RaidSession = {
           id: `raid-${Date.now()}`,
           bookId: chosen.bookId,
@@ -550,7 +584,9 @@ export const useVillageStore = create<VillageState>()(
           bossName: chosen.name,
           bookTitle: chosen.bookTitle,
           chapterTitle: chosen.chapterTitle,
-          promptQuestion: chosen.promptQuestion,
+          promptQuestion: q1,
+          questions: [q1, q2, q3],
+          currentStage: 0,
           codeSnippet: chosen.codeSnippet,
           backendWorldId: chosen.backendWorldId,
           backendChapterId: chosen.backendChapterId,
@@ -676,6 +712,7 @@ export const useVillageStore = create<VillageState>()(
             codeSnippet: ch1?.task_gate?.code_snippet,
             backendWorldId: world.id,
             backendChapterId: ch1?.id,
+            constructingUntil: Date.now() + 2000,
           };
 
           return {
@@ -709,7 +746,7 @@ export const useVillageStore = create<VillageState>()(
           wallet: { goldXP: 240, elixirRecall: 120, gemsMastery: 5, streakDays: 2 },
           books: SEED_BOOKS,
           buildings: SEED_BUILDINGS,
-          selectedBuildingId: 'tp-ch1-fort',
+          selectedBuildingId: null,
           activeModal: 'NONE',
           activeRaid: null,
           lootParticles: [],

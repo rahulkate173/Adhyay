@@ -49,6 +49,8 @@ export interface VillageBuilding {
   codeSnippet?: string;
   backendWorldId?: number;
   backendChapterId?: number;
+  constructingUntil?: number;
+  underAttack?: boolean;
 }
 
 export type RaidMode = 'MOCK_INTERVIEW' | 'SOCRATIC_SUMMARY' | 'STEM_DERIVATION' | 'BOSS_FIGHT';
@@ -70,6 +72,8 @@ export interface RaidSession {
   codeSnippet?: string;
   backendWorldId?: number;
   backendChapterId?: number;
+  questions: [string, string, string];
+  currentStage: 0 | 1 | 2;
 }
 
 export interface VillageBookMeta {

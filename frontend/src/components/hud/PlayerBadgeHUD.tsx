@@ -18,60 +18,57 @@ export const PlayerBadgeHUD: React.FC<PlayerBadgeHUDProps> = ({ username, onBack
 
   return (
     <div className="pointer-events-auto flex flex-wrap items-center gap-2">
-      <div className="flex items-center gap-3 rounded-2xl border-[3px] border-black bg-gradient-to-b from-slate-800 to-slate-950 px-3.5 py-2.5 text-white shadow-[0_6px_0_#000000]">
-        {/* Blue CoC Level Shield */}
-        <div className="relative flex h-12 w-11 shrink-0 items-center justify-center">
-          <Shield className="h-12 w-11 fill-sky-500 text-amber-300 stroke-[2.2]" />
-          <span className="absolute text-sm font-black text-white drop-shadow-[0_2px_0_#000000]">
-            {playerLevel}
-          </span>
+      {/* Blue CoC Star/Shield Badge + Dark Semi-Transparent XP Bar */}
+      <div className="relative flex items-center pl-4">
+        <div className="relative z-10 -mr-4 flex h-14 w-12 shrink-0 items-center justify-center drop-shadow-[0_4px_0_#090d16]">
+          <Shield className="h-13 w-12 fill-sky-500 text-sky-200 stroke-[2.2]" />
+          <span className="coc-text absolute text-lg">{playerLevel}</span>
         </div>
 
-        <div className="min-w-[160px] space-y-1">
+        <div className="rounded-r-2xl rounded-l-xl border-[2.5px] border-black bg-slate-950/85 pl-6 pr-3.5 py-2 shadow-[0_4px_0_#090d16] backdrop-blur-sm min-w-[175px] space-y-1">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-sm font-black tracking-tight text-white truncate max-w-[125px]">
-              {username}
-            </span>
-            <span className="inline-flex items-center gap-0.5 rounded-full border border-orange-400 bg-orange-600 px-2 py-0.5 text-[10px] font-black text-white">
+            <span className="coc-text-sm text-sm truncate max-w-[110px]">{username}</span>
+            <span className="inline-flex items-center gap-0.5 rounded-full border border-black bg-gradient-to-b from-orange-400 to-red-600 px-2 py-0.5 text-[10px] font-black text-white shadow">
               <Flame className="h-3 w-3 fill-amber-300 text-amber-200" />
               {wallet.streakDays}d
             </span>
           </div>
 
-          <div className="h-3 w-full overflow-hidden rounded-full border-2 border-black bg-slate-900">
+          <div className="relative h-3.5 w-full overflow-hidden rounded-full border-2 border-black bg-slate-900">
             <div
-              className="h-full bg-gradient-to-r from-sky-400 to-cyan-300 transition-all duration-500"
-              style={{ width: `${Math.max(10, levelProgressPct)}%` }}
+              className="h-full bg-gradient-to-r from-sky-400 via-cyan-300 to-sky-400 transition-all duration-500"
+              style={{ width: `${Math.max(12, levelProgressPct)}%` }}
             />
           </div>
 
-          <div className="flex items-center justify-between text-[10px] font-black text-amber-300">
-            <span>Town Hall Lv {townHallLevel}</span>
-            <span className="text-slate-200">{wallet.goldXP % 250}/250 XP</span>
+          <div className="flex items-center justify-between text-[10px] font-black">
+            <span className="text-amber-300 drop-shadow-[0_1px_0_#000]">TH Lv {townHallLevel}</span>
+            <span className="coc-text-sm text-[10px]">{wallet.goldXP % 250}/250 XP</span>
           </div>
         </div>
       </div>
 
-      {/* CoC Builders & Shield Status Pills */}
-      <div className="hidden lg:flex items-center gap-2">
-        <div className="flex items-center gap-1.5 rounded-2xl border-[3px] border-black bg-gradient-to-b from-slate-800 to-slate-950 px-3 py-2 text-xs font-black text-white shadow-[0_5px_0_#000000]">
-          <Hammer className="h-4 w-4 text-amber-400" />
-          <span>{activeBuilders} Built</span>
+      {/* CoC Pill Status Counters + Glossy Beveled Home Button */}
+      <div className="hidden xl:flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 rounded-full border-[2.5px] border-black bg-slate-950/85 px-3 py-1.5 shadow-[0_4px_0_#090d16]">
+          <Hammer className="h-3.5 w-3.5 text-amber-400" />
+          <span className="coc-text-sm text-[11px]">{activeBuilders} Built</span>
         </div>
-        <div className="flex items-center gap-1.5 rounded-2xl border-[3px] border-black bg-gradient-to-b from-slate-800 to-slate-950 px-3 py-2 text-xs font-black text-white shadow-[0_5px_0_#000000]">
-          <ShieldCheck className="h-4 w-4 text-emerald-400" />
-          <span>Sarvam Shield</span>
+
+        <div className="flex items-center gap-1.5 rounded-full border-[2.5px] border-black bg-slate-950/85 px-3 py-1.5 shadow-[0_4px_0_#090d16]">
+          <ShieldCheck className="h-3.5 w-3.5 text-slate-200" />
+          <span className="coc-text-sm text-[11px]">Shield</span>
         </div>
       </div>
 
       <button
         type="button"
         onClick={onBackLanding}
-        className="inline-flex items-center gap-1.5 rounded-2xl border-[3px] border-black bg-white px-3 py-2 text-xs font-black text-black shadow-[0_5px_0_#000000] hover:bg-amber-100 active:translate-y-0.5"
-        title="View Landing Page"
+        className="coc-bevel flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-b from-amber-300 via-amber-400 to-orange-500 text-white hover:brightness-110 active:translate-y-0.5 transition"
+        title="Home / Landing Page"
+        aria-label="Home"
       >
-        <Home className="h-4 w-4 text-orange-600" />
-        Home
+        <Home className="h-5 w-5 text-white drop-shadow-[0_1.5px_0_#090d16]" />
       </button>
     </div>
   );
