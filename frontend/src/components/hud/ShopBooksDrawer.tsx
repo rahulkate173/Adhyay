@@ -73,7 +73,7 @@ export const ShopBooksDrawer: React.FC<ShopBooksDrawerProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm overflow-y-auto">
-      <div className="w-full max-w-4xl rounded-3xl border-[4px] border-black bg-amber-50 p-5 sm:p-6 shadow-[0_12px_0_#000000] my-6">
+      <div className="w-full max-w-6xl rounded-3xl border-[4px] border-black bg-amber-50 p-6 sm:p-7 shadow-[0_12px_0_#000000] my-4">
         {/* Header */}
         <div className="flex items-start justify-between gap-4 mb-4">
           <div className="flex items-center gap-3">
@@ -252,11 +252,11 @@ export const ShopBooksDrawer: React.FC<ShopBooksDrawerProps> = ({
 
         {/* Tab 2: Multi-Source Open Book Discovery */}
         {shopTab === 'DISCOVERY' && (
-          <div className="rounded-2xl border-2 border-black bg-white p-4 shadow-[0_4px_0_#000000]">
+          <div className="rounded-2xl border-2 border-black bg-white p-5 shadow-[0_4px_0_#000000]">
             <FreeLibraryTab
               selectedLanguage={selectedLanguage}
               username={username}
-              compactGrid={true}
+              compactGrid={false}
               onImportWorldData={onImportFromLibrary}
             />
           </div>

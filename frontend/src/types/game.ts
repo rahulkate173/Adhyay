@@ -84,7 +84,7 @@ export interface VillageBookMeta {
   backendWorldId?: number;
 }
 
-export type ActiveModalKind = 'NONE' | 'INFO' | 'COLLECT' | 'UPGRADE' | 'RAID' | 'SHOP';
+export type ActiveModalKind = 'NONE' | 'INFO' | 'COLLECT' | 'UPGRADE' | 'RAID' | 'SHOP' | 'CODE_CONSOLE';
 export type ShopTab = 'BUILDER' | 'DISCOVERY';
 
 export interface FlyingLootParticle {

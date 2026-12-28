@@ -53,7 +53,7 @@ export const BuildingMesh: React.FC<BuildingMeshProps> = ({
     const t = clock.getElapsedTime();
     if (floatRef.current) {
       floatRef.current.rotation.y = t * 0.9;
-      floatRef.current.position.y = Math.sin(t * 2.2) * 0.1;
+      floatRef.current.position.y = Math.sin(t * 2.2) * 0.08;
     }
     if (ringRef.current && isSelected) {
       const s = 1 + Math.sin(t * 4) * 0.04;
@@ -86,12 +86,12 @@ export const BuildingMesh: React.FC<BuildingMeshProps> = ({
 
   return (
     <group
-      position={[worldX, 0, worldZ]}
+      position={[worldX, 0.04, worldZ]}
       onPointerDown={handlePointerDown}
       onPointerOver={handlePointerOver}
       onPointerOut={handlePointerOut}
     >
-      {/* Building Footprint Base Pad */}
+      {/* Stone Building Pad */}
       <mesh position={[0, 0.08, 0]} receiveShadow>
         <boxGeometry args={[padWidth, 0.16, padWidth]} />
         <meshStandardMaterial color={building.level === 0 ? '#3f3f46' : '#a8a29e'} roughness={0.85} />
@@ -100,11 +100,11 @@ export const BuildingMesh: React.FC<BuildingMeshProps> = ({
       {/* Selection / Hover Ring */}
       {(isSelected || hovered) && (
         <mesh ref={ringRef} position={[0, 0.18, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[size * 0.48, size * 0.57, 32]} />
+          <ringGeometry args={[size * 0.48, size * 0.58, 32]} />
           <meshBasicMaterial
             color={isSelected ? '#22c55e' : '#facc15'}
             transparent
-            opacity={isSelected ? 0.92 : 0.65}
+            opacity={isSelected ? 0.95 : 0.72}
           />
         </mesh>
       )}
@@ -143,53 +143,74 @@ export const BuildingMesh: React.FC<BuildingMeshProps> = ({
         </>
       )}
 
-      {/* Level >= 1: Procedural Evolving Landmark Geometry */}
+      {/* Level >= 1: Clash of Clans Iconic Procedural Structures */}
       {building.level > 0 && (
         <>
           {building.landmarkStyle === 'TOWN_HALL' && (
             <group>
-              {/* Main Keep */}
-              <mesh position={[0, 0.72, 0]} castShadow receiveShadow>
-                <boxGeometry args={[2.1, 1.15, 1.9]} />
-                <meshStandardMaterial color={palette.wall} roughness={0.6} />
+              {/* Stone Rampart & Timber Walls */}
+              <mesh position={[0, 0.45, 0]} castShadow receiveShadow>
+                <boxGeometry args={[2.35, 0.65, 2.15]} />
+                <meshStandardMaterial color="#78716c" roughness={0.75} />
               </mesh>
-              {/* Pitched Crimson Roof */}
-              <mesh position={[0, 1.65, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
-                <coneGeometry args={[1.65, 0.95, 4]} />
-                <meshStandardMaterial color="#dc2626" roughness={0.45} />
+              <mesh position={[0, 1.05, 0]} castShadow receiveShadow>
+                <boxGeometry args={[2.0, 0.72, 1.82]} />
+                <meshStandardMaterial color={palette.wall} roughness={0.58} />
               </mesh>
-              {/* Golden Crest Tower (grows per TH level) */}
-              <mesh position={[0.65, 1.1 + building.level * 0.22, -0.65]} castShadow>
-                <cylinderGeometry args={[0.32, 0.38, 1.4 + building.level * 0.35, 8]} />
+              {/* Iconic CoC Crimson Roof + Gold Crest Ridge */}
+              <mesh position={[0, 1.82, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
+                <coneGeometry args={[1.68, 1.05, 4]} />
+                <meshStandardMaterial color="#dc2626" roughness={0.42} />
+              </mesh>
+              <mesh position={[0, 2.35, 0]} castShadow>
+                <boxGeometry args={[0.38, 0.28, 0.38]} />
+                <meshStandardMaterial color="#fbbf24" metalness={0.5} roughness={0.25} />
+              </mesh>
+              {/* Corner Turret */}
+              <mesh position={[0.78, 1.2 + building.level * 0.22, -0.75]} castShadow>
+                <cylinderGeometry args={[0.34, 0.4, 1.5 + building.level * 0.3, 8]} />
                 <meshStandardMaterial color={palette.trim} metalness={0.35} roughness={0.35} />
               </mesh>
-              {/* Doorway */}
-              <mesh position={[0, 0.45, 0.98]}>
-                <boxGeometry args={[0.52, 0.7, 0.08]} />
+              {/* Studded Arched Doorway & Torches */}
+              <mesh position={[0, 0.48, 1.09]}>
+                <boxGeometry args={[0.58, 0.75, 0.08]} />
                 <meshStandardMaterial color="#451a03" roughness={0.8} />
+              </mesh>
+              <mesh position={[-0.55, 0.72, 1.08]}>
+                <sphereGeometry args={[0.1, 8, 8]} />
+                <meshStandardMaterial color="#f97316" emissive="#ea580c" emissiveIntensity={1} />
+              </mesh>
+              <mesh position={[0.55, 0.72, 1.08]}>
+                <sphereGeometry args={[0.1, 8, 8]} />
+                <meshStandardMaterial color="#f97316" emissive="#ea580c" emissiveIntensity={1} />
               </mesh>
             </group>
           )}
 
-          {building.landmarkStyle === 'CODE_SPIRE' && (
+          {building.landmarkStyle === 'CODE_SPIRE' && building.type !== 'BOSS_CITADEL' && (
             <group>
-              <mesh position={[0, 0.65, 0]} castShadow receiveShadow>
-                <boxGeometry args={[size * 0.62, 1.0, size * 0.62]} />
+              {/* Gold/Emerald Mine & Code Vault */}
+              <mesh position={[0, 0.55, 0]} castShadow receiveShadow>
+                <boxGeometry args={[size * 0.68, 0.9, size * 0.68]} />
                 <meshStandardMaterial color={palette.base} roughness={0.5} />
               </mesh>
-              <mesh position={[0, 1.35 + building.level * 0.2, 0]} castShadow>
-                <boxGeometry args={[size * 0.42, 0.8 + building.level * 0.35, size * 0.42]} />
+              <mesh position={[0, 1.3 + building.level * 0.2, 0]} castShadow>
+                <boxGeometry args={[size * 0.46, 0.85 + building.level * 0.3, size * 0.46]} />
                 <meshStandardMaterial color="#0f172a" roughness={0.35} />
               </mesh>
-              {/* Glowing Terminal Screen Strip */}
-              <mesh position={[0, 1.3, size * 0.23]}>
-                <boxGeometry args={[size * 0.28, 0.52, 0.06]} />
-                <meshStandardMaterial color={building.accentHex} emissive={building.accentHex} emissiveIntensity={0.65} />
+              {/* Glowing Terminal Screen & Gold Pile */}
+              <mesh position={[0, 1.28, size * 0.24]}>
+                <boxGeometry args={[size * 0.3, 0.52, 0.06]} />
+                <meshStandardMaterial color="#10b981" emissive="#10b981" emissiveIntensity={0.85} />
               </mesh>
-              <group ref={floatRef} position={[0, 2.15 + building.level * 0.25, 0]}>
+              <mesh position={[0.55, 0.35, 0.62]} castShadow>
+                <coneGeometry args={[0.35, 0.42, 6]} />
+                <meshStandardMaterial color="#fbbf24" metalness={0.5} roughness={0.25} />
+              </mesh>
+              <group ref={floatRef} position={[0, 2.2 + building.level * 0.25, 0]}>
                 <mesh>
                   <octahedronGeometry args={[0.32, 0]} />
-                  <meshStandardMaterial color={palette.trim} emissive={building.accentHex} emissiveIntensity={0.45} />
+                  <meshStandardMaterial color={palette.trim} emissive="#10b981" emissiveIntensity={0.55} />
                 </mesh>
               </group>
             </group>
@@ -197,23 +218,32 @@ export const BuildingMesh: React.FC<BuildingMeshProps> = ({
 
           {building.landmarkStyle === 'HABIT_FORGE' && (
             <group>
-              <mesh position={[0, 0.55, 0]} castShadow receiveShadow>
-                <cylinderGeometry args={[0.72, 0.85, 0.85, 8]} />
-                <meshStandardMaterial color={palette.wall} roughness={0.65} />
+              {/* CoC Elixir Storage / Collector Dome */}
+              <mesh position={[0, 0.35, 0]} castShadow receiveShadow>
+                <cylinderGeometry args={[0.85, 0.94, 0.5, 10]} />
+                <meshStandardMaterial color="#78716c" roughness={0.7} />
               </mesh>
-              <mesh position={[0.32, 1.25, -0.25]} castShadow>
-                <cylinderGeometry args={[0.22, 0.28, 1.1 + building.level * 0.2, 8]} />
-                <meshStandardMaterial color="#27272a" roughness={0.5} />
+              {/* Glowing Magenta Elixir Tank */}
+              <mesh position={[0, 1.05, 0]} castShadow>
+                <sphereGeometry args={[0.68, 16, 16]} />
+                <meshStandardMaterial
+                  color="#e879f9"
+                  emissive="#c026d3"
+                  emissiveIntensity={0.45}
+                  transparent
+                  opacity={0.92}
+                  roughness={0.18}
+                />
               </mesh>
-              {/* Glowing Ember Core */}
-              <mesh position={[-0.22, 1.05, 0.15]}>
-                <sphereGeometry args={[0.28, 12, 12]} />
-                <meshStandardMaterial color="#f97316" emissive="#ea580c" emissiveIntensity={0.8} />
+              {/* Brass Top Cap & Ribs */}
+              <mesh position={[0, 1.65, 0]} castShadow>
+                <cylinderGeometry args={[0.25, 0.35, 0.25, 10]} />
+                <meshStandardMaterial color="#fbbf24" metalness={0.55} roughness={0.28} />
               </mesh>
-              <group ref={floatRef} position={[0, 1.65 + building.level * 0.15, 0]}>
+              <group ref={floatRef} position={[0, 2.05 + building.level * 0.12, 0]}>
                 <mesh rotation={[Math.PI / 2, 0, 0]}>
-                  <torusGeometry args={[0.42, 0.08, 8, 16]} />
-                  <meshStandardMaterial color={palette.trim} metalness={0.4} roughness={0.3} />
+                  <torusGeometry args={[0.36, 0.07, 8, 16]} />
+                  <meshStandardMaterial color="#fbbf24" metalness={0.5} roughness={0.3} />
                 </mesh>
               </group>
             </group>
@@ -222,52 +252,83 @@ export const BuildingMesh: React.FC<BuildingMeshProps> = ({
           {building.landmarkStyle === 'OBSERVATORY' && (
             <group>
               <mesh position={[0, 0.55, 0]} castShadow receiveShadow>
-                <cylinderGeometry args={[0.75, 0.88, 0.9, 12]} />
+                <cylinderGeometry args={[0.76, 0.9, 0.95, 12]} />
                 <meshStandardMaterial color={palette.wall} roughness={0.55} />
               </mesh>
-              <mesh position={[0, 1.05, 0]} castShadow>
-                <sphereGeometry args={[0.72, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
-                <meshStandardMaterial color={palette.roof} metalness={0.3} roughness={0.35} />
+              <mesh position={[0, 1.08, 0]} castShadow>
+                <sphereGeometry args={[0.74, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
+                <meshStandardMaterial color="#2563eb" metalness={0.3} roughness={0.32} />
               </mesh>
-              {/* Telescope Barrel */}
-              <mesh position={[0.32, 1.45, 0.32]} rotation={[0.6, 0.4, -0.5]} castShadow>
-                <cylinderGeometry args={[0.1, 0.14, 0.9, 10]} />
-                <meshStandardMaterial color={palette.trim} metalness={0.55} roughness={0.25} />
+              <mesh position={[0.34, 1.48, 0.34]} rotation={[0.6, 0.4, -0.5]} castShadow>
+                <cylinderGeometry args={[0.11, 0.15, 0.92, 10]} />
+                <meshStandardMaterial color="#fbbf24" metalness={0.6} roughness={0.25} />
               </mesh>
-              <group ref={floatRef} position={[0, 2.0 + building.level * 0.2, 0]}>
-                <mesh position={[0.48, 0, 0]}>
+              <group ref={floatRef} position={[0, 2.05 + building.level * 0.2, 0]}>
+                <mesh position={[0.5, 0, 0]}>
                   <sphereGeometry args={[0.16, 10, 10]} />
-                  <meshStandardMaterial color="#38bdf8" emissive="#0284c7" emissiveIntensity={0.7} />
+                  <meshStandardMaterial color="#38bdf8" emissive="#0284c7" emissiveIntensity={0.85} />
                 </mesh>
               </group>
             </group>
           )}
 
-          {(building.landmarkStyle === 'PHILOSOPHY_TEMPLE' || building.landmarkStyle === 'ARCHIVE_KEEP') && (
-            <group>
-              <mesh position={[0, 0.55, 0]} castShadow receiveShadow>
-                <boxGeometry args={[size * 0.65, 0.9, size * 0.65]} />
-                <meshStandardMaterial color={palette.wall} roughness={0.6} />
-              </mesh>
-              <mesh position={[0, 1.35 + building.level * 0.15, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
-                <coneGeometry args={[size * 0.52, 0.85, 4]} />
-                <meshStandardMaterial color={palette.roof} roughness={0.4} />
-              </mesh>
-              <group ref={floatRef} position={[0, 1.95 + building.level * 0.2, 0]}>
-                <mesh>
-                  <boxGeometry args={[0.35, 0.45, 0.12]} />
-                  <meshStandardMaterial color={palette.trim} emissive={building.accentHex} emissiveIntensity={0.3} />
+          {(building.landmarkStyle === 'PHILOSOPHY_TEMPLE' || building.landmarkStyle === 'ARCHIVE_KEEP') &&
+            building.type !== 'BOSS_CITADEL' && (
+              <group>
+                <mesh position={[0, 0.55, 0]} castShadow receiveShadow>
+                  <boxGeometry args={[size * 0.65, 0.9, size * 0.65]} />
+                  <meshStandardMaterial color={palette.wall} roughness={0.6} />
                 </mesh>
+                <mesh position={[0, 1.38 + building.level * 0.15, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
+                  <coneGeometry args={[size * 0.54, 0.9, 4]} />
+                  <meshStandardMaterial color={palette.roof} roughness={0.4} />
+                </mesh>
+                <group ref={floatRef} position={[0, 2.0 + building.level * 0.2, 0]}>
+                  <mesh>
+                    <boxGeometry args={[0.36, 0.48, 0.12]} />
+                    <meshStandardMaterial color={palette.trim} emissive={building.accentHex} emissiveIntensity={0.4} />
+                  </mesh>
+                </group>
               </group>
-            </group>
-          )}
+            )}
 
-          {/* Boss Citadel Battle Crest */}
+          {/* Demon Boss Citadel */}
           {building.type === 'BOSS_CITADEL' && (
-            <mesh position={[0, 2.35, 0]} rotation={[Math.PI / 4, Math.PI / 4, 0]}>
-              <octahedronGeometry args={[0.38, 0]} />
-              <meshStandardMaterial color="#ef4444" emissive="#dc2626" emissiveIntensity={0.75} />
-            </mesh>
+            <group>
+              <mesh position={[0, 0.62, 0]} castShadow receiveShadow>
+                <boxGeometry args={[2.1, 1.05, 2.1]} />
+                <meshStandardMaterial color="#18181b" roughness={0.5} />
+              </mesh>
+              {/* Crimson Lava Ring */}
+              <mesh position={[0, 0.18, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+                <ringGeometry args={[1.15, 1.35, 24]} />
+                <meshBasicMaterial color="#dc2626" transparent opacity={0.8} />
+              </mesh>
+              {/* Twin Demon Horns */}
+              <mesh position={[-0.65, 1.6, 0]} rotation={[0, 0, 0.25]} castShadow>
+                <coneGeometry args={[0.28, 1.15, 6]} />
+                <meshStandardMaterial color="#b91c1c" emissive="#991b1b" emissiveIntensity={0.45} />
+              </mesh>
+              <mesh position={[0.65, 1.6, 0]} rotation={[0, 0, -0.25]} castShadow>
+                <coneGeometry args={[0.28, 1.15, 6]} />
+                <meshStandardMaterial color="#b91c1c" emissive="#991b1b" emissiveIntensity={0.45} />
+              </mesh>
+              {/* Glowing Demon Eyes */}
+              <mesh position={[-0.36, 0.78, 1.06]}>
+                <sphereGeometry args={[0.13, 8, 8]} />
+                <meshStandardMaterial color="#fef08a" emissive="#facc15" emissiveIntensity={1} />
+              </mesh>
+              <mesh position={[0.36, 0.78, 1.06]}>
+                <sphereGeometry args={[0.13, 8, 8]} />
+                <meshStandardMaterial color="#fef08a" emissive="#facc15" emissiveIntensity={1} />
+              </mesh>
+              <group ref={floatRef} position={[0, 2.45, 0]}>
+                <mesh>
+                  <octahedronGeometry args={[0.38, 0]} />
+                  <meshStandardMaterial color="#ef4444" emissive="#dc2626" emissiveIntensity={0.85} />
+                </mesh>
+              </group>
+            </group>
           )}
 
           {/* Compact Name & Level Pill on Hover or Selection */}

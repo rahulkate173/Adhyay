@@ -14,6 +14,7 @@ interface VillageHudOverlayProps {
   selectedLanguage: string;
   onLanguageChange: (code: string) => void;
   onOpenLeaderboard: () => void;
+  onBackLanding: () => void;
   onLogout: () => void;
 }
 
@@ -23,6 +24,7 @@ export const VillageHudOverlay: React.FC<VillageHudOverlayProps> = ({
   selectedLanguage,
   onLanguageChange,
   onOpenLeaderboard,
+  onBackLanding,
   onLogout,
 }) => {
   const banner = useVillageStore((s) => s.townHallUpgradeBanner);
@@ -32,7 +34,7 @@ export const VillageHudOverlay: React.FC<VillageHudOverlayProps> = ({
     <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-3 sm:p-5">
       {/* Top Row: Player Badge (Left) + Resource Bars & Controls (Right) */}
       <div className="flex items-start justify-between gap-3">
-        <PlayerBadgeHUD username={username} />
+        <PlayerBadgeHUD username={username} onBackLanding={onBackLanding} />
 
         {banner && (
           <div className="pointer-events-auto hidden md:flex items-center gap-2 rounded-2xl border-[3px] border-black bg-amber-300 px-4 py-2 text-xs font-black text-black shadow-[0_5px_0_#000000]">

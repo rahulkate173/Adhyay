@@ -7,6 +7,7 @@ import { LeaderboardModal } from './components/LeaderboardModal';
 import { ShopBooksDrawer } from './components/hud/ShopBooksDrawer';
 import { VillageHudOverlay } from './components/hud/VillageHudOverlay';
 import { VillageMapCanvas } from './components/map/VillageMapCanvas';
+import { CodeConsoleModal } from './components/raids/CodeConsoleModal';
 import { CollectModal } from './components/raids/CollectModal';
 import { InfoModal } from './components/raids/InfoModal';
 import { RaidModal } from './components/raids/RaidModal';
@@ -312,6 +313,7 @@ export function App() {
               setShowLeaderboard(true);
               void refreshLeaderboard();
             }}
+            onBackLanding={() => setScreen('landing')}
             onLogout={handleLogout}
           />
 
@@ -354,6 +356,13 @@ export function App() {
           />
 
           <RaidModal
+            username={user.username}
+            selectedLanguage={selectedLanguage}
+            fallbackChapterId={fallbackChapterId}
+            onUserSync={handleUserSync}
+          />
+
+          <CodeConsoleModal
             username={user.username}
             selectedLanguage={selectedLanguage}
             fallbackChapterId={fallbackChapterId}

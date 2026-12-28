@@ -209,6 +209,7 @@ const SEED_BUILDINGS: VillageBuilding[] = [
     conceptSummary: '1% daily improvements compound 37.78x in a year through the Cue → Craving → Response → Reward loop.',
     concepts: ['1.01^365 = 37.78x', 'Plateau of Latent Potential', 'Identity-Based Habits'],
     promptQuestion: 'How does the 4-stage Habit Loop connect identity change to tiny 1% daily gains?',
+    codeSnippet: 'daily_gain = 1.01\nyearly = daily_gain ** 365\nprint(f"1% better daily = {yearly:.2f}x in 1 year")',
   },
   {
     id: 'rel-ch1-spell',
@@ -228,6 +229,7 @@ const SEED_BUILDINGS: VillageBuilding[] = [
     conceptSummary: 'The speed of light c is invariant across all inertial observers, forcing space and time intervals to dilate cleanly.',
     concepts: ['Inertial Reference Frames', 'Invariance of Light Speed c', 'Relativity of Simultaneity'],
     promptQuestion: 'Why must moving clocks tick slower when the speed of light stays constant for every observer?',
+    codeSnippet: 'import math\nv_over_c = 0.8\ngamma = 1 / math.sqrt(1 - v_over_c ** 2)\nprint(f"Time dilation gamma at 0.8c = {gamma:.3f}x")',
   },
   {
     id: 'boss-ch1-citadel',

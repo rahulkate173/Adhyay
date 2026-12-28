@@ -159,10 +159,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </h1>
 
             <p className="text-base sm:text-lg text-zinc-600 leading-relaxed max-w-2xl">
-              Enter any book title or upload a PDF. <strong className="text-black">Adhyay</strong> builds
-              floating Three.js Chapter Islands where you collect SVG Knowledge Shards narrated in{' '}
-              <strong className="text-black">11 Indian languages</strong>, solve Task Gates, and defeat 3D Bosses
-              using your voice.
+              Enter any book title, search 7 free open-access libraries, or upload a PDF.{' '}
+              <strong className="text-black">Adhyay</strong> turns books into a{' '}
+              <strong className="text-black">Clash of Clans–style 3D isometric strategy village</strong> with a{' '}
+              <strong className="text-black">live Python/JS Code Console</strong>,{' '}
+              <strong className="text-black">Voice Demon Interviews</strong>, and{' '}
+              <strong className="text-black">11 Indian languages</strong> powered by Sarvam AI.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -171,25 +173,25 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 onClick={() => onOpenAuth('register')}
                 className="inline-flex items-center gap-2 rounded-2xl border-2 border-black bg-black px-6 py-3.5 text-sm font-extrabold text-white shadow-[4px_4px_0px_0px_#EA580C] hover:bg-orange-600 transition"
               >
-                Create Account &amp; Play
+                Sign Up / Sign In &amp; Build Village
                 <ArrowRight className="h-4 w-4" />
               </button>
 
               <button
                 type="button"
                 onClick={() => onInstantDemo()}
-                className="inline-flex items-center gap-2 rounded-2xl border-2 border-black bg-white px-6 py-3.5 text-sm font-extrabold text-black shadow-[4px_4px_0px_0px_#000000] hover:bg-zinc-50 transition"
+                className="inline-flex items-center gap-2 rounded-2xl border-2 border-black bg-amber-300 px-6 py-3.5 text-sm font-extrabold text-black shadow-[4px_4px_0px_0px_#000000] hover:bg-amber-200 transition"
               >
-                <Play className="h-4 w-4 fill-orange-600 text-orange-600" />
-                Instant Judge Demo (1-Click)
+                <Play className="h-4 w-4 fill-black text-black" />
+                Enter Isometric Village Demo
               </button>
 
               <button
                 type="button"
                 onClick={onOpenFreeLibrary}
-                className="inline-flex items-center gap-2 rounded-2xl border-2 border-black bg-orange-50 px-5 py-3.5 text-sm font-extrabold text-orange-900 hover:bg-orange-100 transition"
+                className="inline-flex items-center gap-2 rounded-2xl border-2 border-black bg-sky-100 px-5 py-3.5 text-sm font-extrabold text-sky-950 hover:bg-sky-200 transition"
               >
-                Browse Free Books (Gutendex + Open Library)
+                Search Free Books (7 Open Sources)
               </button>
             </div>
 
@@ -205,42 +207,42 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <span>·</span>
               <span>11 Indian Languages + Hinglish</span>
               <span>·</span>
-              <span>2 Pre-Seeded 3D Worlds Ready</span>
+              <span>Python/JS Code Console &amp; Demon Interviews</span>
             </div>
           </div>
 
-          {/* Right Preview Card: 3-Step 3D Gameplay Loop */}
+          {/* Right Preview Card: CoC Village Gameplay Loop */}
           <div className="lg:col-span-5 rounded-3xl border-2 border-black bg-zinc-50 p-6 shadow-[8px_8px_0px_0px_#000000] space-y-4">
             <div className="flex items-center justify-between border-b border-zinc-300 pb-3">
               <span className="text-xs font-black uppercase tracking-wider text-black">
-                Inside Every 3D Chapter Island
+                Clash-Style 3D Learning Village
               </span>
               <span className="rounded-full bg-orange-600 px-2.5 py-0.5 text-[10px] font-extrabold text-white">
-                THREE.JS + SARVAM
+                ISOMETRIC R3F + SARVAM
               </span>
             </div>
 
             <div className="space-y-3">
               <div className="flex items-start gap-3 rounded-2xl border-2 border-black bg-white p-3.5">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-orange-100 border border-black font-black text-orange-700">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 border border-black font-black text-amber-800">
                   <Sparkles className="h-4 w-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-black">1. Collect 3 Rotating Shards</h3>
+                  <h3 className="text-sm font-black">1. Collect Gold XP &amp; Upgrade Town Hall</h3>
                   <p className="text-xs text-zinc-600 mt-0.5">
-                    Inspect inline SVG concept diagrams while Bulbul V4 Flash narrates in your language.
+                    Tap pulsing Collect Bubbles for 15s voice flashcards in Bulbul V4 &amp; level up your book landmarks.
                   </p>
                 </div>
               </div>
 
               <div className="flex items-start gap-3 rounded-2xl border-2 border-black bg-white p-3.5">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-100 border border-black font-black text-blue-700">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 border border-black font-black text-emerald-800">
                   <KeyRound className="h-4 w-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-black">2. Clear the Task Gate</h3>
+                  <h3 className="text-sm font-black">2. Run Code Live in Code Lab</h3>
                   <p className="text-xs text-zinc-600 mt-0.5">
-                    Solve a chapter scenario puzzle to drop the 3D Boss&apos;s protective force-field.
+                    Execute real Python 3 (Pyodide) &amp; JavaScript right inside the game and grade with Sarvam Prism.
                   </p>
                 </div>
               </div>
@@ -250,9 +252,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <Mic className="h-4 w-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-black">3. Voice Boss Battle &amp; Prism Score</h3>
+                  <h3 className="text-sm font-black">3. ATTACK! Interview With The Demon</h3>
                   <p className="text-xs text-zinc-600 mt-0.5">
-                    Speak your answer aloud (Saaras V4). Sarvam Prism calculates damage, XP &amp; bridge unlocks!
+                    Defend code, Socratic theses &amp; STEM derivations by voice (Saaras V4) for 1–3★ loot &amp; Clan War XP!
                   </p>
                 </div>
               </div>
