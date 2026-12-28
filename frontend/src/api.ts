@@ -144,12 +144,16 @@ export const api = {
     audioBlob: Blob,
     username: string,
     languageCode: string,
+    customQuestion?: string,
+    customRubric?: string[],
   ): Promise<BossAttackResponse> {
     const form = new FormData();
     const ext = audioBlob.type.includes('wav') ? 'wav' : audioBlob.type.includes('ogg') ? 'ogg' : 'webm';
     form.append('audio', audioBlob, `boss_attack.${ext}`);
     form.append('username', username);
     form.append('language_code', languageCode);
+    if (customQuestion) form.append('custom_question', customQuestion);
+    if (customRubric && customRubric.length > 0) form.append('custom_rubric', JSON.stringify(customRubric));
 
     return requestJson<BossAttackResponse>(`/api/chapters/${chapterId}/boss-attack`, {
       method: 'POST',
@@ -162,6 +166,8 @@ export const api = {
     username: string,
     answerText: string,
     languageCode: string,
+    customQuestion?: string,
+    customRubric?: string[],
   ): Promise<BossAttackResponse> {
     return requestJson<BossAttackResponse>(`/api/chapters/${chapterId}/boss-attack-text`, {
       method: 'POST',
@@ -170,6 +176,8 @@ export const api = {
         username,
         answer_text: answerText,
         language_code: languageCode,
+        custom_question: customQuestion,
+        custom_rubric: customRubric,
       }),
     });
   },

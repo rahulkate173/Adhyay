@@ -251,6 +251,8 @@ async function processBossAttack(
   transcript: string,
   detectedLanguage: string,
   languageCode: string,
+  overrideQuestion?: string,
+  overrideRubric?: string[],
 ) {
   const userId = Number(userRow.id);
   const chapterId = Number(chapterRow.id);
@@ -266,8 +268,13 @@ async function processBossAttack(
 
   const bossName = String(bossData.name || 'Island Boss');
   const bossTitle = String(bossData.title || 'Chapter Guardian');
-  const challengeQuestion = String(bossData.challenge_question || '');
-  const gradingRubric = Array.isArray(bossData.grading_rubric) ? bossData.grading_rubric.map(String) : [];
+  const challengeQuestion = (overrideQuestion || '').trim() || String(bossData.challenge_question || '');
+  const gradingRubric =
+    Array.isArray(overrideRubric) && overrideRubric.length > 0
+      ? overrideRubric.map(String)
+      : Array.isArray(bossData.grading_rubric)
+      ? bossData.grading_rubric.map(String)
+      : [];
   const shardContext = shards.map((s) => `${s.title || ''}: ${s.summary || ''}`).join('; ');
 
   const prism = await evaluateBossAttackWithPrism({
@@ -1012,13 +1019,43 @@ app.post('/chapters/:chapterId/boss-attack', async (c) => {
     );
   }
 
-  return c.json(await processBossAttack(db, user, chRes.rows[0], transcript, detectedLanguage, langCode));
+  const rawCustomQ = form.get('custom_question');
+  const rawCustomRubric = form.get('custom_rubric');
+  const customQuestion = typeof rawCustomQ === 'string' ? rawCustomQ.trim() : undefined;
+  let customRubric: string[] | undefined;
+  if (typeof rawCustomRubric === 'string' && rawCustomRubric.trim()) {
+    try {
+      const parsed = JSON.parse(rawCustomRubric);
+      if (Array.isArray(parsed)) customRubric = parsed.map(String);
+    } catch {
+      customRubric = undefined;
+    }
+  }
+
+  return c.json(
+    await processBossAttack(
+      db,
+      user,
+      chRes.rows[0],
+      transcript,
+      detectedLanguage,
+      langCode,
+      customQuestion,
+      customRubric,
+    ),
+  );
 });
 
 app.post('/chapters/:chapterId/boss-attack-text', async (c) => {
   const db = await ensureDbReady();
   const chapterId = Number(c.req.param('chapterId'));
-  const body = await c.req.json<{ username?: string; answer_text?: string; language_code?: string }>();
+  const body = await c.req.json<{
+    username?: string;
+    answer_text?: string;
+    language_code?: string;
+    custom_question?: string;
+    custom_rubric?: string[];
+  }>();
 
   const chRes = await db.execute({ sql: 'SELECT * FROM chapter_islands WHERE id = ? LIMIT 1', args: [chapterId] });
   if (chRes.rows.length === 0) return c.json({ detail: 'Chapter island not found.' }, 404);
@@ -1028,7 +1065,18 @@ app.post('/chapters/:chapterId/boss-attack-text', async (c) => {
   const transcript = (body.answer_text || '').trim();
   if (!transcript) return c.json({ detail: 'Answer text cannot be empty.' }, 400);
 
-  return c.json(await processBossAttack(db, user, chRes.rows[0], transcript, langCode, langCode));
+  return c.json(
+    await processBossAttack(
+      db,
+      user,
+      chRes.rows[0],
+      transcript,
+      langCode,
+      langCode,
+      body.custom_question,
+      body.custom_rubric,
+    ),
+  );
 });
 
 app.get('/leaderboard', async (c) => {
