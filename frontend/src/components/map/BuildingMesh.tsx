@@ -134,7 +134,7 @@ export const BuildingMesh: React.FC<BuildingMeshProps> = ({
               <meshStandardMaterial color="#fafafa" transparent opacity={0.76} roughness={1} />
             </mesh>
           </group>
-          <Html position={[0, 1.85, 0]} center distanceFactor={15}>
+          <Html position={[0, 1.85, 0]} center zIndexRange={[8, 0]}>
             <div className="pointer-events-none flex items-center gap-1 rounded-full border border-zinc-700 bg-zinc-900/90 px-2 py-0.5 text-[10px] font-extrabold text-zinc-200 shadow">
               <Lock className="h-2.5 w-2.5 text-amber-400" />
               Ch {building.chapterIndex} Fog
@@ -333,7 +333,7 @@ export const BuildingMesh: React.FC<BuildingMeshProps> = ({
 
           {/* Compact Name & Level Pill on Hover or Selection */}
           {(isSelected || hovered) && (
-            <Html position={[0, bubbleHeight + 0.55, 0]} center distanceFactor={14} zIndexRange={[15, 0]}>
+            <Html position={[0, bubbleHeight + (isDueForCollect ? 1.15 : 0.65), 0]} center zIndexRange={[9, 0]}>
               <div className="pointer-events-none whitespace-nowrap rounded-xl border-2 border-black bg-white/95 px-2.5 py-1 text-center shadow-[0_3px_0_#000000]">
                 <p className="text-[10px] font-black text-black leading-tight">{building.name}</p>
                 <p className="text-[9px] font-extrabold text-orange-600">

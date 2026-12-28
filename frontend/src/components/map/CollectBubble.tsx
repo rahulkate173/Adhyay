@@ -20,7 +20,7 @@ export const CollectBubble: React.FC<CollectBubbleProps> = ({
   const isGold = variant === 'GOLD';
 
   return (
-    <Html position={[0, heightOffset, 0]} center distanceFactor={14} zIndexRange={[20, 0]}>
+    <Html position={[0, heightOffset, 0]} center zIndexRange={[10, 0]}>
       <button
         type="button"
         onClick={(e) => {
